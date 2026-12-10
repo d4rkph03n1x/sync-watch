@@ -1,0 +1,1318 @@
+<!DOCTYPE html>
+<html lang="tr" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SyncWatch — Senkron İzleme</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="css/custom.css" rel="stylesheet" />
+</head>
+<body>
+  <!-- Üst Sabit Navigasyon & Tema Çubuğu (Tüm Görünümlerde Aktif) -->
+  <nav class="navbar border-bottom sticky-top bg-body-tertiary">
+    <div class="container-fluid px-3 px-md-4 d-flex align-items-center justify-content-between gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <button id="btnBrandHome" type="button" class="btn btn-link text-decoration-none p-0 fw-bold text-body d-flex align-items-center gap-2">
+          <i class="bi bi-play-circle-fill text-primary fs-5"></i>
+          <span>SyncWatch</span>
+        </button>
+
+        <span id="navBreadcrumb" class="badge text-bg-secondary d-none d-md-inline-block">Giriş</span>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        <span id="currentUserBadge" class="badge rounded-pill text-bg-primary d-none"></span>
+
+        <button id="btnLogoutUser" type="button" class="btn btn-outline-danger btn-sm d-none" title="Çıkış Yap">
+          <i class="bi bi-box-arrow-right"></i>
+          <span class="d-none d-md-inline ms-1">Çıkış</span>
+        </button>
+
+        <!-- Her Görünümde Erişilebilir Karanlık / Aydınlık Tema Butonu -->
+        <button id="btnThemeToggle" type="button" class="btn btn-outline-secondary btn-sm" title="Tema Değiştir">
+          <i id="themeIcon" class="bi bi-sun-fill"></i>
+          <span id="themeLabel" class="d-none d-md-inline ms-1">Aydınlık</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- SPA Görünümleri (Sayfa Yenilenmeden Geçiş Yapar) -->
+  <main class="container-fluid px-3 px-md-4 py-4">
+    <!-- Görünüm 1: Giriş / Hesap Oluştur / Şifremi Unuttum -->
+    <section id="view-auth" class="spa-view">
+      <div class="row justify-content-center">
+        <div class="col-12 col-sm-10 col-md-7 col-lg-5">
+          <div class="card shadow-sm">
+            <div class="card-body p-4">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h1 class="h4 mb-0" id="authCardTitle">Giriş Yap</h1>
+                <div class="btn-group btn-group-sm" role="group">
+                  <button id="tabShowLogin" type="button" class="btn btn-primary">Giriş Yap</button>
+                  <button id="tabShowRegister" type="button" class="btn btn-outline-primary">Hesap Oluştur</button>
+                </div>
+              </div>
+
+              <div id="authAlert" class="alert d-none py-2 small" role="alert"></div>
+
+              <form id="formLogin" class="auth-panel">
+                <div class="mb-3">
+                  <label for="loginUsername" class="form-label">Kullanıcı Adı</label>
+                  <input id="loginUsername" type="text" class="form-control" autocomplete="username" required />
+                </div>
+                <div class="mb-3">
+                  <label for="loginPassword" class="form-label">Şifre</label>
+                  <input id="loginPassword" type="password" class="form-control" autocomplete="current-password" required />
+                </div>
+                <div class="d-grid gap-2">
+                  <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Giriş Yap
+                  </button>
+                  <button id="btnOpenForgot" type="button" class="btn btn-link btn-sm text-decoration-none">
+                    Şifremi Unuttum (Güvenlik Sorusu ile Yenile)
+                  </button>
+                </div>
+              </form>
+
+              <form id="formRegister" class="auth-panel d-none">
+                <div class="mb-3">
+                  <label for="regUsername" class="form-label">Kullanıcı Adı (Benzersiz)</label>
+                  <input id="regUsername" type="text" class="form-control" placeholder="Örn: omer_han" required />
+                  <div class="form-text">Bir kez alınan kullanıcı adı ikinci kez alınamaz.</div>
+                </div>
+                <div class="mb-3">
+                  <label for="regPassword" class="form-label">Şifre</label>
+                  <input id="regPassword" type="password" class="form-control" minlength="4" required />
+                </div>
+                <div class="mb-3">
+                  <label for="regSecurityQuestion" class="form-label">Güvenlik Sorusu</label>
+                  <select id="regSecurityQuestion" class="form-select" required></select>
+                </div>
+                <div class="mb-3">
+                  <label for="regSecurityAnswer" class="form-label">Güvenlik Cevabı</label>
+                  <input id="regSecurityAnswer" type="text" class="form-control" placeholder="Cevabını yaz" required />
+                </div>
+                <div class="d-grid">
+                  <button type="submit" class="btn btn-success">
+                    <i class="bi bi-person-plus me-1"></i> Hesap Oluştur
+                  </button>
+                </div>
+              </form>
+
+              <form id="formForgot" class="auth-panel d-none">
+                <div class="mb-3">
+                  <label for="forgotUsername" class="form-label">Kullanıcı Adı</label>
+                  <div class="input-group">
+                    <input id="forgotUsername" type="text" class="form-control" required />
+                    <button id="btnFetchQuestion" type="button" class="btn btn-outline-secondary">Soruyu Getir</button>
+                  </div>
+                </div>
+
+                <div id="forgotStep2" class="d-none">
+                  <div class="mb-3">
+                    <label class="form-label">Güvenlik Sorun</label>
+                    <div id="forgotQuestionText" class="p-2 rounded border bg-body-tertiary small fw-medium"></div>
+                  </div>
+                  <div class="mb-3">
+                    <label for="forgotAnswer" class="form-label">Güvenlik Cevabın</label>
+                    <input id="forgotAnswer" type="text" class="form-control" required />
+                  </div>
+                  <div class="mb-3">
+                    <label for="forgotNewPassword" class="form-label">Yeni Şifre</label>
+                    <input id="forgotNewPassword" type="password" class="form-control" minlength="4" required />
+                  </div>
+                  <div class="d-grid">
+                    <button type="submit" class="btn btn-warning">
+                      <i class="bi bi-key me-1"></i> Şifreyi Güncelle
+                    </button>
+                  </div>
+                </div>
+
+                <div class="mt-3 text-center">
+                  <button id="btnBackToLoginFromForgot" type="button" class="btn btn-link btn-sm text-decoration-none">
+                    Giriş Ekranına Dön
+                  </button>
+                </div>
+              </form>
+
+              <hr class="my-4" />
+              <div id="dbStatusBox" class="small text-body-secondary">
+                Firebase durumu kontrol ediliyor...
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Görünüm 2: Ana Ekran / Lobi -->
+    <section id="view-lobby" class="spa-view d-none">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div>
+          <h2 class="h5 mb-0">Ana Ekran</h2>
+          <small class="text-body-secondary">Aktif odalar, oda oluşturma, oynatma listesi klasörleri ve geçmiş</small>
+        </div>
+      </div>
+
+      <div id="lobbyAlert" class="alert d-none py-2 small" role="alert"></div>
+
+      <ul class="nav nav-tabs mb-3" id="lobbyTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="tabRooms" data-bs-toggle="tab" data-bs-target="#pane-rooms" type="button" role="tab">
+            <i class="bi bi-door-open me-1"></i> Aktif Odalar &amp; Oda Oluştur
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tabPlaylist" data-bs-toggle="tab" data-bs-target="#pane-playlist" type="button" role="tab">
+            <i class="bi bi-folder2-open me-1"></i> Oynatma Listelerim
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tabHistory" data-bs-toggle="tab" data-bs-target="#pane-history" type="button" role="tab">
+            <i class="bi bi-clock-history me-1"></i> Geçmiş
+          </button>
+        </li>
+      </ul>
+
+      <div class="tab-content">
+        <div class="tab-pane fade show active" id="pane-rooms" role="tabpanel">
+          <div class="row g-3">
+            <div class="col-12 col-lg-6">
+              <div class="card h-100">
+                <div class="card-body">
+                  <h3 class="h6 mb-3">Aktif Odalar</h3>
+                  <div id="activeRoomsList" class="list-group list-group-flush">
+                    <div class="text-body-secondary small">Aktif odalar yükleniyor...</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-12 col-lg-6">
+              <div class="card h-100">
+                <div class="card-body">
+                  <h3 class="h6 mb-3">Oda Oluştur</h3>
+                  <form id="formCreateRoom">
+                    <div class="mb-2">
+                      <label for="roomNameInput" class="form-label small">Oda Adı</label>
+                      <input id="roomNameInput" type="text" class="form-control form-control-sm" placeholder="Örn: Akşam Sineması" required />
+                    </div>
+                    <div class="mb-2">
+                      <label for="roomPasswordInput" class="form-label small">Oda Şifresi (İsteğe Bağlı)</label>
+                      <input id="roomPasswordInput" type="password" class="form-control form-control-sm" placeholder="Şifresiz bırakabilirsin" />
+                    </div>
+                    <div class="mb-2">
+                      <label for="roomFolderSelect" class="form-label small">Oynatma Listesi (Klasör) Seç — Tüm Listeyi Sırayla Oynatır</label>
+                      <select id="roomFolderSelect" class="form-select form-select-sm">
+                        <option value="">-- Oynatma listesi seçme (tek video kullan) --</option>
+                      </select>
+                    </div>
+                    <div class="mb-2">
+                      <label for="roomSingleVideoSelect" class="form-label small">veya Tek Video Seç</label>
+                      <select id="roomSingleVideoSelect" class="form-select form-select-sm">
+                        <option value="">-- Tek video seçme --</option>
+                      </select>
+                    </div>
+                    <div class="mb-3">
+                      <label for="roomVideoUrlInput" class="form-label small">veya Video / YouTube Bağlantısı (.mp4 / .webm / .m3u8 / YouTube)</label>
+                      <input id="roomVideoUrlInput" type="url" class="form-control form-control-sm" placeholder="https://..." />
+                    </div>
+                    <div class="d-grid">
+                      <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="bi bi-plus-circle me-1"></i> Odayı Oluştur ve Gir
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-pane fade" id="pane-playlist" role="tabpanel">
+          <div id="mediaAlert" class="alert d-none py-2 small" role="alert"></div>
+
+          <div class="row g-3">
+            <div class="col-12 col-lg-5">
+              <div class="card mb-3">
+                <div class="card-body">
+                  <h3 class="h6 mb-3">1. Yeni Oynatma Listesi (Klasör) Oluştur</h3>
+                  <form id="formCreateFolder">
+                    <div class="input-group input-group-sm">
+                      <input id="folderNameInput" type="text" class="form-control" placeholder="Örn: Akşam Listesi" required />
+                      <button type="submit" class="btn btn-success">
+                        <i class="bi bi-folder-plus me-1"></i> Liste Oluştur
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-body">
+                  <h3 class="h6 mb-3">2. Listeye Video Ekle &amp; Link Testi</h3>
+                  <form id="formAddMediaToFolder">
+                    <div class="mb-2">
+                      <label for="targetFolderSelect" class="form-label small">Hedef Oynatma Listesi (Klasör)</label>
+                      <select id="targetFolderSelect" class="form-select form-select-sm" required>
+                        <option value="">Önce sol üstten bir liste oluştur</option>
+                      </select>
+                    </div>
+                    <div class="mb-2">
+                      <label for="mediaTitleInput" class="form-label small">Video / Film Başlığı (İsteğe Bağlı)</label>
+                      <input id="mediaTitleInput" type="text" class="form-control form-control-sm" placeholder="Örn: Açılış Videosu" />
+                    </div>
+                    <div class="mb-3">
+                      <label for="mediaUrlInput" class="form-label small">Video / YouTube Bağlantısı (.mp4 / .webm / .m3u8 / YouTube)</label>
+                      <input id="mediaUrlInput" type="url" class="form-control form-control-sm" placeholder="https://..." required />
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                      <button id="btnTestMediaLink" type="button" class="btn btn-outline-info btn-sm">
+                        <i class="bi bi-check2-circle me-1"></i> Linki Test Et
+                      </button>
+                      <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="bi bi-plus-lg me-1"></i> Klasöre Ekle
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-12 col-lg-7">
+              <div class="card">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="h6 mb-0">Oynatma Listelerim (Klasörler)</h3>
+                    <button id="btnRefreshPlaylist" type="button" class="btn btn-outline-secondary btn-sm">
+                      <i class="bi bi-arrow-clockwise"></i> Yenile
+                    </button>
+                  </div>
+                  <div id="playlistFoldersContainer" class="d-flex flex-column gap-3">
+                    <div class="text-body-secondary small">Henüz oynatma listesi oluşturulmadı.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-pane fade" id="pane-history" role="tabpanel">
+          <div class="card">
+            <div class="card-body">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h3 class="h6 mb-0">İzleme Geçmişim (Kaldığın Yerden Devam Et)</h3>
+                <div class="btn-group btn-group-sm">
+                  <button id="btnRefreshHistory" type="button" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-clockwise me-1"></i> Yenile
+                  </button>
+                  <button id="btnClearAllHistory" type="button" class="btn btn-outline-danger">
+                    <i class="bi bi-trash me-1"></i> Tümünü Temizle
+                  </button>
+                </div>
+              </div>
+              <div id="historyContainer" class="list-group list-group-flush">
+                <div class="text-body-secondary small">Henüz geçmiş kaydı yok.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Görünüm 3: İzleme Odası Görünümü -->
+    <section id="view-room" class="spa-view d-none">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div>
+          <h2 class="h5 mb-0" id="activeRoomTitle">İzleme Odası</h2>
+          <small class="text-body-secondary" id="activeRoomMeta">Oda bilgisi yükleniyor...</small>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <button id="btnManualSync" type="button" class="btn btn-outline-info btn-sm">
+            <i class="bi bi-arrow-repeat me-1"></i> Senkronu Eşitle
+          </button>
+          <button id="btnCopyRoomInvite" type="button" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-link-45deg me-1"></i> Davet Linkini Kopyala
+          </button>
+          <button id="btnOpenParticipantsDrawer" type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="offcanvas" data-bs-target="#roomDrawer">
+            <i class="bi bi-list me-1"></i> Katılımcılar
+          </button>
+          <button id="btnLeaveRoom" type="button" class="btn btn-danger btn-sm">
+            <i class="bi bi-door-closed me-1"></i> Odadan Ayrıl
+          </button>
+        </div>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-12 col-lg-8">
+          <div class="card mb-3">
+            <div class="card-body p-2 p-md-3">
+              <div class="video-stage-wrap ratio ratio-16x9">
+                <span id="bufferingAlertBadge" class="badge text-bg-warning text-dark buffering-badge d-none">
+                  <span class="spinner-border spinner-border-sm me-1"></span> Yükleniyor (Buffering)...
+                </span>
+                <video id="roomVideoPlayer" controls playsinline></video>
+                <div id="ytPlayerContainer" class="w-100 h-100 d-none">
+                  <div id="ytPlayerHost"></div>
+                </div>
+              </div>
+
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+                <div>
+                  <div class="small text-body-secondary">Şu an oynatılan:</div>
+                  <div id="nowPlayingTitle" class="fw-semibold">Henüz video seçilmedi</div>
+                </div>
+
+                <!-- Sadece Oda Sahibine Açık Önceki / Sonraki Kontrolleri -->
+                <div id="ownerQueueControls" class="btn-group btn-group-sm d-none">
+                  <button id="btnPrevQueueItem" type="button" class="btn btn-outline-secondary" disabled>
+                    <i class="bi bi-skip-start-fill"></i> Önceki
+                  </button>
+                  <button id="btnNextQueueItem" type="button" class="btn btn-outline-secondary" disabled>
+                    Sonraki <i class="bi bi-skip-end-fill"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Sadece Oda Sahibine Açık Video Değiştirme Alanı -->
+              <div id="ownerChangeSourceWrap" class="d-none">
+                <hr class="my-3" />
+                <form id="formRoomChangeSource" class="row g-2">
+                  <div class="col-12 col-md-8">
+                    <input id="roomQuickVideoUrl" type="url" class="form-control form-control-sm" placeholder="Oda içinde yeni video veya YouTube linki yapıştır" />
+                  </div>
+                  <div class="col-12 col-md-4 d-grid">
+                    <button type="submit" class="btn btn-outline-primary btn-sm">
+                      <i class="bi bi-play-circle me-1"></i> Videoyu Değiştir
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h3 class="h6 mb-0">Odadaki Oynatma Listesi Sırası</h3>
+                <span id="queuePermissionHint" class="small text-body-secondary"></span>
+              </div>
+              <div id="roomQueueList" class="list-group list-group-flush small">
+                <div class="text-body-secondary">Tek video oynatılıyor veya liste boş.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12 col-lg-4">
+          <div class="card h-100">
+            <div class="card-body d-flex flex-column">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h3 class="h6 mb-0">Sohbet</h3>
+                <span class="badge text-bg-secondary">1 dk otomatik silinir</span>
+              </div>
+
+              <div id="chatMessagesBox" class="chat-box border rounded p-2 mb-3 bg-body">
+                <div class="text-body-secondary small">Mesajlar 60 saniye sonra otomatik silinir.</div>
+              </div>
+
+              <form id="formRoomChat" class="mt-auto">
+                <div class="input-group input-group-sm">
+                  <input id="chatMessageInput" type="text" class="form-control" placeholder="Mesaj yaz..." autocomplete="off" />
+                  <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-send-fill"></i>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Oda Yan Menüsü (Hamburger Menü) -->
+  <div class="offcanvas offcanvas-end" tabindex="-1" id="roomDrawer" aria-labelledby="roomDrawerLabel">
+    <div class="offcanvas-header border-bottom">
+      <h5 class="offcanvas-title" id="roomDrawerLabel">Odadaki Katılımcılar</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Kapat"></button>
+    </div>
+    <div class="offcanvas-body">
+      <p class="text-body-secondary small mb-3">
+        Yeşil nokta çevrimiçi, gri nokta offline gösterir. Oda sahibinde <i class="bi bi-award-fill text-warning"></i> taç görünür.
+      </p>
+      <div id="roomParticipantsList" class="list-group"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module" src="js/theme-manager.js"></script>
+  <script type="module" src="js/router-view.js"></script>
+  <script type="module" src="js/auth-service.js"></script>
+  <script type="module" src="js/media-library.js"></script>
+  <script type="module" src="js/lobby-manager.js"></script>
+  <script type="module" src="js/room-sync.js"></script>
+  <script type="module" src="js/room-moderation.js"></script>
+  <script type="module">
+    import { checkFirebaseConnection } from './js/firebase-config.js';
+    import { navigateTo } from './js/router-view.js';
+    import {
+      SECURITY_QUESTIONS,
+      getCurrentSession,
+      updateUserHeaderUI,
+      logoutUser,
+      registerAccount,
+      loginAccount,
+      fetchUserSecurityQuestion,
+      resetPasswordWithSecurityAnswer
+    } from './js/auth-service.js';
+    import {
+      testVideoLink,
+      createPlaylistFolder,
+      renamePlaylistFolder,
+      deletePlaylistFolder,
+      addVideoToPlaylistFolder,
+      renameVideoInPlaylistFolder,
+      removeVideoFromPlaylistFolder,
+      getUserPlaylistFoldersWithProgress,
+      getUserHistory,
+      deleteSingleHistoryItem,
+      clearAllUserHistory,
+      formatSeconds
+    } from './js/media-library.js';
+    import {
+      createRoom,
+      deleteRoom,
+      subscribeActiveRooms,
+      verifyAndPrepareRoomJoin,
+      getInviteLinkForRoom,
+      getRoomIdFromCurrentUrl
+    } from './js/lobby-manager.js';
+    import { RoomSyncController } from './js/room-sync.js';
+    import { RoomModerationController, showCenterToast } from './js/room-moderation.js';
+
+    let currentRoomId = '';
+    let isCurrentRoomOwner = false;
+    let foldersCache = [];
+    let syncController = null;
+    let modController = null;
+
+    const statusBox = document.getElementById('dbStatusBox');
+    const info = checkFirebaseConnection();
+    statusBox.innerHTML = info.configured
+      ? `<span class="text-success"><i class="bi bi-check-circle-fill me-1"></i>Firebase bağlantısı aktif (${info.projectId}).</span>`
+      : `<span class="text-warning"><i class="bi bi-exclamation-triangle-fill me-1"></i><code>js/firebase-config.js</code> içindeki alanları doldurmalısın.</span>`;
+
+    const questionSelect = document.getElementById('regSecurityQuestion');
+    SECURITY_QUESTIONS.forEach((q) => {
+      const opt = document.createElement('option');
+      opt.value = q;
+      opt.textContent = q;
+      questionSelect.appendChild(opt);
+    });
+
+    const authAlert = document.getElementById('authAlert');
+    function showAuthAlert(message, type = 'danger') {
+      authAlert.className = `alert alert-${type} py-2 small`;
+      authAlert.textContent = message;
+      authAlert.classList.remove('d-none');
+    }
+    function hideAuthAlert() {
+      authAlert.classList.add('d-none');
+    }
+
+    const mediaAlert = document.getElementById('mediaAlert');
+    function showMediaAlert(message, type = 'info') {
+      mediaAlert.className = `alert alert-${type} py-2 small`;
+      mediaAlert.textContent = message;
+      mediaAlert.classList.remove('d-none');
+    }
+
+    const lobbyAlert = document.getElementById('lobbyAlert');
+    function showLobbyAlert(message, type = 'info') {
+      lobbyAlert.className = `alert alert-${type} py-2 small`;
+      lobbyAlert.textContent = message;
+      lobbyAlert.classList.remove('d-none');
+    }
+
+    function teardownRoomControllers() {
+      if (syncController) {
+        syncController.destroy();
+        syncController = null;
+      }
+      if (modController) {
+        modController.destroy();
+        modController = null;
+      }
+      currentRoomId = '';
+      isCurrentRoomOwner = false;
+      document.getElementById('bufferingAlertBadge')?.classList.add('d-none');
+      document.getElementById('ytPlayerContainer')?.classList.add('d-none');
+      document.getElementById('roomVideoPlayer')?.classList.remove('d-none');
+      document.getElementById('ownerChangeSourceWrap')?.classList.add('d-none');
+      document.getElementById('ownerQueueControls')?.classList.add('d-none');
+    }
+
+    function renderRoomQueue(queue = [], currentIndex = 0) {
+      const listEl = document.getElementById('roomQueueList');
+      const prevBtn = document.getElementById('btnPrevQueueItem');
+      const nextBtn = document.getElementById('btnNextQueueItem');
+
+      prevBtn.disabled = !isCurrentRoomOwner || !(Array.isArray(queue) && currentIndex > 0);
+      nextBtn.disabled = !isCurrentRoomOwner || !(Array.isArray(queue) && currentIndex + 1 < queue.length);
+
+      if (!Array.isArray(queue) || queue.length === 0) {
+        listEl.innerHTML = `<div class="text-body-secondary">Tek video oynatılıyor veya liste boş.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = queue
+        .map((item, idx) => {
+          const active = idx === currentIndex;
+          if (isCurrentRoomOwner) {
+            return `
+              <button type="button"
+                      class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${active ? 'active' : ''}"
+                      data-queue-idx="${idx}">
+                <span>${idx + 1}. ${item.title || 'Video'}</span>
+                ${active ? '<span class="badge text-bg-light text-dark">Oynatılıyor</span>' : '<span class="small">Seç</span>'}
+              </button>`;
+          }
+          return `
+            <div class="list-group-item d-flex justify-content-between align-items-center ${active ? 'active' : ''}">
+              <span>${idx + 1}. ${item.title || 'Video'}</span>
+              ${active ? '<span class="badge text-bg-light text-dark">Oynatılıyor</span>' : ''}
+            </div>`;
+        })
+        .join('');
+    }
+
+    async function enterRoomView(roomData, { resumeSecond = 0, autoPlay = false } = {}) {
+      const session = getCurrentSession();
+      if (!session) return;
+
+      teardownRoomControllers();
+      currentRoomId = roomData.roomId;
+      isCurrentRoomOwner = String(roomData.ownerId || '').trim() === String(session.userId || '').trim();
+
+      // Oda sahibi yetkileri (video değiştirme ve liste kontrolleri sadece oda sahibine açılır)
+      document.getElementById('ownerChangeSourceWrap').classList.toggle('d-none', !isCurrentRoomOwner);
+      document.getElementById('ownerQueueControls').classList.toggle('d-none', !isCurrentRoomOwner);
+      document.getElementById('queuePermissionHint').textContent = isCurrentRoomOwner
+        ? 'Oda yöneticisisin (video ve liste kontrolü sende)'
+        : 'Yalnızca oda yöneticisi videoyu değiştirebilir';
+
+      const queueInfo = Array.isArray(roomData.queue) && roomData.queue.length > 1
+        ? ` • Liste: ${roomData.playlistName || 'Oynatma Listesi'} (${roomData.queue.length} video)`
+        : '';
+      document.getElementById('activeRoomTitle').textContent = `${roomData.name} (${roomData.roomId})`;
+      document.getElementById('activeRoomMeta').textContent =
+        `Kurucu: ${roomData.ownerName}${queueInfo}`;
+
+      navigateTo('room');
+
+      const videoEl = document.getElementById('roomVideoPlayer');
+      const ytContainerEl = document.getElementById('ytPlayerContainer');
+      const buffBadge = document.getElementById('bufferingAlertBadge');
+      const nowTitleEl = document.getElementById('nowPlayingTitle');
+
+      syncController = new RoomSyncController({
+        roomId: roomData.roomId,
+        user: session,
+        videoEl,
+        ytContainerEl,
+        onStateChange: ({ videoTitle }) => {
+          nowTitleEl.textContent = videoTitle || 'Video';
+        },
+        onBufferingChange: (isBuffering) => {
+          buffBadge.classList.toggle('d-none', !isBuffering);
+        },
+        onQueueUpdated: (q, idx) => {
+          renderRoomQueue(q, idx);
+        },
+        onKicked: (reason) => {
+          teardownRoomControllers();
+          showCenterToast(reason, 'danger', 2600);
+          navigateTo('lobby');
+          renderLibraryAndHistory();
+        },
+        onRoomClosed: (msg) => {
+          teardownRoomControllers();
+          showCenterToast(msg, 'info', 2200);
+          navigateTo('lobby');
+          renderLibraryAndHistory();
+        }
+      });
+
+      modController = new RoomModerationController({
+        roomId: roomData.roomId,
+        ownerId: roomData.ownerId,
+        currentUser: session,
+        participantsContainerEl: document.getElementById('roomParticipantsList'),
+        chatListEl: document.getElementById('chatMessagesBox'),
+        chatFormEl: document.getElementById('formRoomChat'),
+        chatInputEl: document.getElementById('chatMessageInput')
+      });
+
+      if (resumeSecond > 0 && roomData.playback?.videoUrl && isCurrentRoomOwner) {
+        await syncController.setCustomSource({
+          videoUrl: roomData.playback.videoUrl,
+          videoTitle: roomData.playback.videoTitle,
+          startAt: resumeSecond,
+          autoPlay
+        });
+      } else if (roomData.playback?.videoUrl) {
+        nowTitleEl.textContent = roomData.playback.videoTitle || 'Video';
+        syncController.loadMediaSource(
+          roomData.playback.videoUrl,
+          Number(roomData.playback.currentTime) || 0,
+          Boolean(roomData.playback.isPlaying)
+        );
+      }
+    }
+
+    document.getElementById('btnLeaveRoom').addEventListener('click', async () => {
+      if (syncController) {
+        await syncController.leaveRoomVoluntarily();
+      }
+      teardownRoomControllers();
+      navigateTo('lobby');
+      await renderLibraryAndHistory();
+    });
+
+    document.getElementById('btnManualSync').addEventListener('click', () => {
+      syncController?.forceSyncNow();
+      showCenterToast('Senkron güncellendi.', 'info', 1400);
+    });
+
+    document.getElementById('btnPrevQueueItem').addEventListener('click', () => {
+      if (!syncController || !isCurrentRoomOwner) return;
+      syncController.playQueueIndex(syncController.currentIndex - 1, { autoPlay: true });
+    });
+
+    document.getElementById('btnNextQueueItem').addEventListener('click', () => {
+      if (!syncController || !isCurrentRoomOwner) return;
+      syncController.playQueueIndex(syncController.currentIndex + 1, { autoPlay: true });
+    });
+
+    document.getElementById('roomQueueList').addEventListener('click', (e) => {
+      if (!isCurrentRoomOwner || !syncController) return;
+      const btn = e.target.closest('[data-queue-idx]');
+      if (!btn) return;
+      syncController.playQueueIndex(Number(btn.dataset.queueIdx), { autoPlay: true });
+    });
+
+    document.getElementById('formRoomChangeSource').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!syncController) return;
+      if (!isCurrentRoomOwner) {
+        showCenterToast('Yalnızca oda yöneticisi videoyu değiştirebilir.', 'warning', 2000);
+        return;
+      }
+      const inputEl = document.getElementById('roomQuickVideoUrl');
+      const url = inputEl.value.trim();
+      if (!url) return;
+      await syncController.setCustomSource({
+        videoUrl: url,
+        startAt: 0,
+        autoPlay: true
+      });
+      inputEl.value = '';
+    });
+
+    async function tryJoinRoom(roomId, hasPassword, resumeOpt = {}) {
+      const session = getCurrentSession();
+      if (!session) {
+        showAuthAlert('Odaya girmek için önce giriş yapmalısın.', 'warning');
+        navigateTo('auth');
+        return;
+      }
+
+      let secret = '';
+      if (hasPassword) {
+        const entered = window.prompt('Bu oda şifreli. Oda şifresini gir:');
+        if (entered === null) return;
+        secret = entered;
+      }
+
+      try {
+        const roomData = await verifyAndPrepareRoomJoin(roomId, secret);
+        await enterRoomView(roomData, resumeOpt);
+      } catch (err) {
+        showLobbyAlert(err.message, 'danger');
+      }
+    }
+
+    subscribeActiveRooms((rooms) => {
+      const container = document.getElementById('activeRoomsList');
+      const session = getCurrentSession();
+      if (!container) return;
+
+      if (!rooms.length) {
+        container.innerHTML = `<div class="text-body-secondary small">Şu an aktif oda yok. Sağdan yeni oda oluşturabilirsin.</div>`;
+        return;
+      }
+
+      container.innerHTML = rooms
+        .map((r) => {
+          const isOwner = Boolean(
+            session && String(r.ownerId).trim() === String(session.userId).trim()
+          );
+          const listBadge = r.queueCount > 1
+            ? `<span class="badge text-bg-info"><i class="bi bi-collection-play me-1"></i>${r.queueCount} Video</span>`
+            : '';
+          return `
+            <div class="list-group-item px-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div>
+                <div class="fw-semibold d-flex align-items-center gap-2 flex-wrap">
+                  <span>${r.name}</span>
+                  ${r.hasPassword ? '<span class="badge text-bg-warning"><i class="bi bi-lock-fill"></i> Şifreli</span>' : ''}
+                  ${listBadge}
+                </div>
+                <div class="small text-body-secondary">
+                  Kod: <code>${r.roomId}</code> • Kişi: <strong>${r.activeCount}</strong> • Sahibi: ${r.ownerName}
+                </div>
+              </div>
+              <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-primary btn-join-room" data-room-id="${r.roomId}" data-has-pass="${r.hasPassword}">
+                  Katıl
+                </button>
+                ${
+                  isOwner
+                    ? `<button type="button" class="btn btn-outline-danger btn-delete-room" data-room-id="${r.roomId}" title="Odayı Sil">
+                        <i class="bi bi-trash"></i> Sil
+                      </button>`
+                    : ''
+                }
+              </div>
+            </div>`;
+        })
+        .join('');
+    });
+
+    document.getElementById('activeRoomsList').addEventListener('click', async (e) => {
+      const joinBtn = e.target.closest('.btn-join-room');
+      if (joinBtn) {
+        await tryJoinRoom(joinBtn.dataset.roomId, joinBtn.dataset.hasPass === 'true');
+        return;
+      }
+
+      const delBtn = e.target.closest('.btn-delete-room');
+      if (delBtn) {
+        const session = getCurrentSession();
+        if (!session) return;
+        const targetRoomId = delBtn.dataset.roomId;
+        if (!window.confirm(`${targetRoomId} odasını kalıcı olarak silmek istiyor musun?`)) return;
+        try {
+          await deleteRoom(targetRoomId, session.userId);
+          showLobbyAlert(`${targetRoomId} odası silindi.`, 'success');
+        } catch (err) {
+          showLobbyAlert(err.message, 'danger');
+        }
+      }
+    });
+
+    document.getElementById('roomFolderSelect').addEventListener('change', (e) => {
+      const folderId = e.target.value;
+      const singleSel = document.getElementById('roomSingleVideoSelect');
+      singleSel.innerHTML = `<option value="">-- Tek video seçme --</option>`;
+
+      const folder = foldersCache.find((f) => f.id === folderId);
+      if (folder && Array.isArray(folder.items)) {
+        singleSel.innerHTML += folder.items
+          .map((it) => `<option value="${encodeURIComponent(it.videoUrl)}" data-title="${encodeURIComponent(it.title)}">${it.title}</option>`)
+          .join('');
+      }
+    });
+
+    document.getElementById('formCreateRoom').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const session = getCurrentSession();
+      if (!session) {
+        showLobbyAlert('Önce giriş yapmalısın.', 'danger');
+        return;
+      }
+
+      const rawPassword = document.getElementById('roomPasswordInput').value;
+      const selectedFolderId = document.getElementById('roomFolderSelect').value;
+      const selectedFolder = foldersCache.find((f) => f.id === selectedFolderId);
+
+      const singleSelectEl = document.getElementById('roomSingleVideoSelect');
+      const selectedSingleOpt = singleSelectEl.selectedOptions[0];
+      const manualUrl = document.getElementById('roomVideoUrlInput').value.trim();
+
+      let playlistQueue = [];
+      let playlistName = '';
+      let singleVideoUrl = '';
+      let singleVideoTitle = '';
+      let startIndex = 0;
+
+      if (manualUrl) {
+        singleVideoUrl = manualUrl;
+      } else if (selectedSingleOpt && selectedSingleOpt.value) {
+        singleVideoUrl = decodeURIComponent(selectedSingleOpt.value);
+        singleVideoTitle = decodeURIComponent(selectedSingleOpt.dataset.title || '');
+        if (selectedFolder && Array.isArray(selectedFolder.items)) {
+          playlistQueue = selectedFolder.items;
+          playlistName = selectedFolder.name;
+          const foundIdx = selectedFolder.items.findIndex((x) => x.videoUrl === singleVideoUrl);
+          if (foundIdx >= 0) startIndex = foundIdx;
+        }
+      } else if (selectedFolder && Array.isArray(selectedFolder.items) && selectedFolder.items.length > 0) {
+        playlistQueue = selectedFolder.items;
+        playlistName = selectedFolder.name;
+      }
+
+      try {
+        const roomId = await createRoom({
+          roomName: document.getElementById('roomNameInput').value,
+          password: rawPassword,
+          playlistQueue,
+          playlistName,
+          singleVideoUrl,
+          singleVideoTitle,
+          startIndex,
+          owner: session
+        });
+        document.getElementById('formCreateRoom').reset();
+        // Odayı kuran kişiye şifre sorulmadan kendi belirlediği şifreyle doğrudan odaya geçirilir
+        const roomData = await verifyAndPrepareRoomJoin(roomId, rawPassword);
+        await enterRoomView(roomData);
+      } catch (err) {
+        showLobbyAlert(err.message, 'danger');
+      }
+    });
+
+    document.getElementById('btnCopyRoomInvite').addEventListener('click', async () => {
+      if (!currentRoomId) return;
+      const link = getInviteLinkForRoom(currentRoomId);
+      try {
+        await navigator.clipboard.writeText(link);
+        showCenterToast('Davet linki panoya kopyalandı.', 'success', 1500);
+      } catch {
+        window.prompt('Davet linki:', link);
+      }
+    });
+
+    const panels = {
+      login: document.getElementById('formLogin'),
+      register: document.getElementById('formRegister'),
+      forgot: document.getElementById('formForgot')
+    };
+    const authCardTitle = document.getElementById('authCardTitle');
+    const tabShowLogin = document.getElementById('tabShowLogin');
+    const tabShowRegister = document.getElementById('tabShowRegister');
+
+    function switchAuthTab(mode) {
+      hideAuthAlert();
+      panels.login.classList.toggle('d-none', mode !== 'login');
+      panels.register.classList.toggle('d-none', mode !== 'register');
+      panels.forgot.classList.toggle('d-none', mode !== 'forgot');
+
+      if (mode === 'login') {
+        authCardTitle.textContent = 'Giriş Yap';
+        tabShowLogin.className = 'btn btn-primary';
+        tabShowRegister.className = 'btn btn-outline-primary';
+      } else if (mode === 'register') {
+        authCardTitle.textContent = 'Hesap Oluştur';
+        tabShowRegister.className = 'btn btn-primary';
+        tabShowLogin.className = 'btn btn-outline-primary';
+      } else {
+        authCardTitle.textContent = 'Şifre Yenile';
+        tabShowLogin.className = 'btn btn-outline-primary';
+        tabShowRegister.className = 'btn btn-outline-primary';
+      }
+    }
+
+    tabShowLogin.addEventListener('click', () => switchAuthTab('login'));
+    tabShowRegister.addEventListener('click', () => switchAuthTab('register'));
+    document.getElementById('btnOpenForgot').addEventListener('click', () => {
+      document.getElementById('forgotStep2').classList.add('d-none');
+      switchAuthTab('forgot');
+    });
+    document.getElementById('btnBackToLoginFromForgot').addEventListener('click', () => switchAuthTab('login'));
+
+    async function renderLibraryAndHistory(preferredFolderId = '') {
+      const session = getCurrentSession();
+      const foldersEl = document.getElementById('playlistFoldersContainer');
+      const historyEl = document.getElementById('historyContainer');
+      const targetSelect = document.getElementById('targetFolderSelect');
+      const roomFolderSelect = document.getElementById('roomFolderSelect');
+      const roomSingleSelect = document.getElementById('roomSingleVideoSelect');
+      if (!session) return;
+
+      const [folders, history] = await Promise.all([
+        getUserPlaylistFoldersWithProgress(session.userId),
+        getUserHistory(session.userId)
+      ]);
+      foldersCache = folders;
+
+      const selectedId = preferredFolderId || targetSelect.value || (folders[0]?.id ?? '');
+
+      if (!folders.length) {
+        targetSelect.innerHTML = `<option value="">Önce sol üstten bir liste oluştur</option>`;
+        roomFolderSelect.innerHTML = `<option value="">-- Henüz oynatma listesi yok --</option>`;
+        roomSingleSelect.innerHTML = `<option value="">-- Tek video seçme --</option>`;
+        foldersEl.innerHTML = `<div class="text-body-secondary small">Henüz oynatma listesi (klasör) oluşturulmadı.</div>`;
+      } else {
+        targetSelect.innerHTML = folders
+          .map((f) => `<option value="${f.id}">${f.name} (${f.items.length} video)</option>`)
+          .join('');
+        if (selectedId) targetSelect.value = selectedId;
+
+        roomFolderSelect.innerHTML =
+          `<option value="">-- Oynatma listesi seçme (tek video kullan) --</option>` +
+          folders.map((f) => `<option value="${f.id}">📁 ${f.name} (${f.items.length} video)</option>`).join('');
+
+        const allVideos = folders.flatMap((f) =>
+          f.items.map((it) => ({ ...it, folderName: f.name }))
+        );
+        roomSingleSelect.innerHTML =
+          `<option value="">-- Tek video seçme --</option>` +
+          allVideos
+            .map(
+              (v) =>
+                `<option value="${encodeURIComponent(v.videoUrl)}" data-title="${encodeURIComponent(v.title)}">[${v.folderName}] ${v.title}</option>`
+            )
+            .join('');
+
+        foldersEl.innerHTML = folders
+          .map((f) => {
+            const itemsHtml = f.items.length
+              ? f.items
+                  .map(
+                    (it, idx) => `
+                  <div class="list-group-item px-2 py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                      <div class="fw-semibold small">${idx + 1}. ${it.title}</div>
+                      <div class="small text-body-secondary text-break">${it.videoUrl}</div>
+                      <div class="small text-info">Kaldığı yer: ${formatSeconds(it.lastSecond)}</div>
+                    </div>
+                    <div class="btn-group btn-group-sm">
+                      <button type="button" class="btn btn-outline-secondary btn-rename-video" data-folder-id="${f.id}" data-item-id="${it.id}" data-title="${encodeURIComponent(it.title)}" title="Videoyu Yeniden Adlandır">
+                        <i class="bi bi-pencil"></i>
+                      </button>
+                      <button type="button" class="btn btn-outline-danger btn-delete-video" data-folder-id="${f.id}" data-item-id="${it.id}" title="Videoyu Kaldır">
+                        <i class="bi bi-trash"></i>
+                      </button>
+                    </div>
+                  </div>`
+                  )
+                  .join('')
+              : `<div class="p-3 small text-body-secondary">Bu klasörde henüz video yok. Sol alttan bu listeye video ekleyebilirsin.</div>`;
+
+            return `
+              <div class="border rounded p-3 bg-body-tertiary">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                  <div class="fw-bold d-flex align-items-center gap-2">
+                    <i class="bi bi-folder2-open text-warning"></i>
+                    <span>${f.name}</span>
+                    <span class="badge text-bg-secondary">${f.items.length} video</span>
+                  </div>
+                  <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-primary btn-create-room-from-folder" data-folder-id="${f.id}">
+                      <i class="bi bi-play-fill"></i> Bu Listeyle Oda Aç
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-rename-folder" data-folder-id="${f.id}" data-name="${encodeURIComponent(f.name)}" title="Klasör Adını Değiştir">
+                      <i class="bi bi-pencil"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-danger btn-delete-folder" data-folder-id="${f.id}" title="Klasörü Sil">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="list-group">${itemsHtml}</div>
+              </div>`;
+          })
+          .join('');
+      }
+
+      if (!history.length) {
+        historyEl.innerHTML = `<div class="text-body-secondary small">Henüz geçmiş kaydı yok.</div>`;
+      } else {
+        historyEl.innerHTML = history
+          .map(
+            (h, i) => `
+          <div class="list-group-item px-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <div class="fw-semibold">${h.title}</div>
+              <div class="small text-body-secondary">Kaldığı yer: <strong>${formatSeconds(h.lastSecond)}</strong></div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-primary btn-sm btn-history-play" data-hist-idx="${i}" data-resume="true">
+                Kaldığın Yerden Devam Et
+              </button>
+              <button type="button" class="btn btn-outline-secondary btn-sm btn-history-play" data-hist-idx="${i}" data-resume="false">
+                Sıfırdan Başlat
+              </button>
+              <button type="button" class="btn btn-outline-danger btn-sm btn-history-delete" data-hist-id="${h.id}" title="Bu Geçmiş Kaydını Sil">
+                <i class="bi bi-trash"></i>
+              </button>
+            </div>
+          </div>`
+          )
+          .join('');
+
+        historyEl.querySelectorAll('.btn-history-play').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const h = history[Number(btn.dataset.histIdx)];
+            if (!h || !h.videoUrl) return;
+            const resumeSec = btn.dataset.resume === 'true' ? h.lastSecond : 0;
+            const roomId = await createRoom({
+              roomName: `${h.title} Odası`,
+              singleVideoUrl: h.videoUrl,
+              singleVideoTitle: h.title,
+              startAt: resumeSec,
+              owner: session
+            });
+            const roomData = await verifyAndPrepareRoomJoin(roomId, '');
+            await enterRoomView(roomData, { resumeSecond: resumeSec, autoPlay: true });
+          });
+        });
+
+        historyEl.querySelectorAll('.btn-history-delete').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const histId = btn.dataset.histId;
+            if (!histId) return;
+            await deleteSingleHistoryItem(session.userId, histId);
+            await renderLibraryAndHistory();
+          });
+        });
+      }
+    }
+
+    document.getElementById('btnClearAllHistory').addEventListener('click', async () => {
+      const session = getCurrentSession();
+      if (!session) return;
+      if (!window.confirm('Tüm izleme geçmişini kalıcı olarak temizlemek istiyor musun?')) return;
+      await clearAllUserHistory(session.userId);
+      await renderLibraryAndHistory();
+      showLobbyAlert('İzleme geçmişi tamamen temizlendi.', 'success');
+    });
+
+    document.getElementById('formCreateFolder').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const session = getCurrentSession();
+      if (!session) {
+        showMediaAlert('Önce giriş yapmalısın.', 'danger');
+        return;
+      }
+      try {
+        const created = await createPlaylistFolder(session.userId, document.getElementById('folderNameInput').value);
+        document.getElementById('formCreateFolder').reset();
+        showMediaAlert(`"${created.name}" oynatma listesi oluşturuldu.`, 'success');
+        await renderLibraryAndHistory(created.id);
+      } catch (err) {
+        showMediaAlert(err.message, 'danger');
+      }
+    });
+
+    document.getElementById('btnTestMediaLink').addEventListener('click', async () => {
+      const urlVal = document.getElementById('mediaUrlInput').value;
+      showMediaAlert('Bağlantı test ediliyor...', 'secondary');
+      const res = await testVideoLink(urlVal);
+      showMediaAlert(res.message, res.ok ? 'success' : 'warning');
+    });
+
+    document.getElementById('formAddMediaToFolder').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const session = getCurrentSession();
+      if (!session) {
+        showMediaAlert('Önce giriş yapmalısın.', 'danger');
+        return;
+      }
+      const folderId = document.getElementById('targetFolderSelect').value;
+      try {
+        await addVideoToPlaylistFolder(session.userId, folderId, {
+          title: document.getElementById('mediaTitleInput').value,
+          videoUrl: document.getElementById('mediaUrlInput').value
+        });
+        document.getElementById('mediaTitleInput').value = '';
+        document.getElementById('mediaUrlInput').value = '';
+        showMediaAlert('Video seçili oynatma listesine eklendi.', 'success');
+        await renderLibraryAndHistory(folderId);
+      } catch (err) {
+        showMediaAlert(err.message, 'danger');
+      }
+    });
+
+    document.getElementById('playlistFoldersContainer').addEventListener('click', async (e) => {
+      const session = getCurrentSession();
+      if (!session) return;
+
+      const openRoomBtn = e.target.closest('.btn-create-room-from-folder');
+      if (openRoomBtn) {
+        const folder = foldersCache.find((f) => f.id === openRoomBtn.dataset.folderId);
+        if (!folder || !folder.items.length) {
+          showMediaAlert('Bu oynatma listesinde henüz video yok.', 'warning');
+          return;
+        }
+        try {
+          const roomId = await createRoom({
+            roomName: `${folder.name} Odası`,
+            playlistQueue: folder.items,
+            playlistName: folder.name,
+            owner: session
+          });
+          const roomData = await verifyAndPrepareRoomJoin(roomId, '');
+          await enterRoomView(roomData);
+        } catch (err) {
+          showMediaAlert(err.message, 'danger');
+        }
+        return;
+      }
+
+      const renameFolderBtn = e.target.closest('.btn-rename-folder');
+      if (renameFolderBtn) {
+        const oldName = decodeURIComponent(renameFolderBtn.dataset.name || '');
+        const nextName = window.prompt('Yeni liste adı:', oldName);
+        if (nextName !== null) {
+          try {
+            await renamePlaylistFolder(session.userId, renameFolderBtn.dataset.folderId, nextName);
+            await renderLibraryAndHistory(renameFolderBtn.dataset.folderId);
+          } catch (err) {
+            showMediaAlert(err.message, 'danger');
+          }
+        }
+        return;
+      }
+
+      const delFolderBtn = e.target.closest('.btn-delete-folder');
+      if (delFolderBtn) {
+        if (!window.confirm('Bu oynatma listesini ve içindeki sıralamayı silmek istiyor musun?')) return;
+        await deletePlaylistFolder(session.userId, delFolderBtn.dataset.folderId);
+        await renderLibraryAndHistory();
+        return;
+      }
+
+      const renameVidBtn = e.target.closest('.btn-rename-video');
+      if (renameVidBtn) {
+        const oldTitle = decodeURIComponent(renameVidBtn.dataset.title || '');
+        const nextTitle = window.prompt('Yeni video başlığı:', oldTitle);
+        if (nextTitle !== null) {
+          try {
+            await renameVideoInPlaylistFolder(
+              session.userId,
+              renameVidBtn.dataset.folderId,
+              renameVidBtn.dataset.itemId,
+              nextTitle
+            );
+            await renderLibraryAndHistory(renameVidBtn.dataset.folderId);
+          } catch (err) {
+            showMediaAlert(err.message, 'danger');
+          }
+        }
+        return;
+      }
+
+      const delVidBtn = e.target.closest('.btn-delete-video');
+      if (delVidBtn) {
+        await removeVideoFromPlaylistFolder(
+          session.userId,
+          delVidBtn.dataset.folderId,
+          delVidBtn.dataset.itemId
+        );
+        await renderLibraryAndHistory(delVidBtn.dataset.folderId);
+      }
+    });
+
+    document.getElementById('btnRefreshPlaylist').addEventListener('click', () => renderLibraryAndHistory());
+    document.getElementById('btnRefreshHistory').addEventListener('click', () => renderLibraryAndHistory());
+    document.getElementById('tabPlaylist').addEventListener('shown.bs.tab', () => renderLibraryAndHistory());
+    document.getElementById('tabHistory').addEventListener('shown.bs.tab', () => renderLibraryAndHistory());
+
+    panels.register.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAuthAlert();
+      try {
+        await registerAccount({
+          username: document.getElementById('regUsername').value,
+          password: document.getElementById('regPassword').value,
+          securityQuestion: document.getElementById('regSecurityQuestion').value,
+          securityAnswer: document.getElementById('regSecurityAnswer').value
+        });
+        panels.register.reset();
+        navigateTo('lobby');
+        await renderLibraryAndHistory();
+      } catch (err) {
+        showAuthAlert(err.message, 'danger');
+      }
+    });
+
+    panels.login.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAuthAlert();
+      try {
+        await loginAccount({
+          username: document.getElementById('loginUsername').value,
+          password: document.getElementById('loginPassword').value
+        });
+        panels.login.reset();
+        navigateTo('lobby');
+        await renderLibraryAndHistory();
+      } catch (err) {
+        showAuthAlert(err.message, 'danger');
+      }
+    });
+
+    document.getElementById('btnFetchQuestion').addEventListener('click', async () => {
+      hideAuthAlert();
+      try {
+        const infoUser = await fetchUserSecurityQuestion(document.getElementById('forgotUsername').value);
+        document.getElementById('forgotQuestionText').textContent = infoUser.securityQuestion;
+        document.getElementById('forgotStep2').classList.remove('d-none');
+      } catch (err) {
+        showAuthAlert(err.message, 'danger');
+      }
+    });
+
+    panels.forgot.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAuthAlert();
+      try {
+        await resetPasswordWithSecurityAnswer({
+          username: document.getElementById('forgotUsername').value,
+          securityAnswer: document.getElementById('forgotAnswer').value,
+          newPassword: document.getElementById('forgotNewPassword').value
+        });
+        panels.forgot.reset();
+        document.getElementById('forgotStep2').classList.add('d-none');
+        switchAuthTab('login');
+        showAuthAlert('Şifren güncellendi. Yeni şifrenle giriş yapabilirsin.', 'success');
+      } catch (err) {
+        showAuthAlert(err.message, 'danger');
+      }
+    });
+
+    document.getElementById('btnLogoutUser').addEventListener('click', () => {
+      teardownRoomControllers();
+      logoutUser();
+      navigateTo('auth');
+    });
+
+    document.getElementById('btnBrandHome')?.addEventListener('click', async () => {
+      if (syncController) {
+        await syncController.leaveRoomVoluntarily();
+      }
+      teardownRoomControllers();
+      const s = getCurrentSession();
+      navigateTo(s ? 'lobby' : 'auth');
+      if (s) await renderLibraryAndHistory();
+    });
+
+    const existingSession = getCurrentSession();
+    updateUserHeaderUI(existingSession);
+    if (existingSession) {
+      navigateTo('lobby');
+      await renderLibraryAndHistory();
+      const invitedRoom = getRoomIdFromCurrentUrl();
+      if (invitedRoom) {
+        const snap = await verifyAndPrepareRoomJoin(invitedRoom, '').catch(() => null);
+        if (snap) await enterRoomView(snap);
+      }
+    }
+  </script>
+</body>
+</html>
