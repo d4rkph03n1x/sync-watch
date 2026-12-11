@@ -1,8 +1,26 @@
-import { db, ref, set, get, update, remove, onValue } from './firebase-config.js';
-import { hashPassword, verifyPassword } from './auth-service.js';
+import { rtdb } from './firebase-config.js';
+import {
+  ref,
+  set,
+  get,
+  update,
+  remove,
+  onValue
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+import { sha256Hex } from './auth-service.js';
 import { detectMediaKind, getDefaultTitleFromUrl } from './media-library.js';
 
 const PRESENCE_TIMEOUT_MS = 60 * 1000;
+
+async function hashRoomPassword(password) {
+  return sha256Hex(String(password ?? ''));
+}
+
+async function verifyRoomPassword(password, expectedHash) {
+  if (!expectedHash) return true;
+  const candidateHash = await sha256Hex(String(password ?? ''));
+  return candidateHash === expectedHash;
+}
 
 export function generateRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -113,7 +131,7 @@ export async function createRoom({
   const roomId = generateRoomCode();
   const trimmedPass = String(password || '');
   const hasPassword = trimmedPass.length > 0;
-  const passwordHash = hasPassword ? await hashPassword(trimmedPass) : '';
+  const passwordHash = hasPassword ? await hashRoomPassword(trimmedPass) : '';
 
   const now = Date.now();
   const roomPayload = {
@@ -139,8 +157,8 @@ export async function createRoom({
     }
   };
 
-  await set(ref(db, `rooms/${roomId}`), roomPayload);
-  await set(ref(db, `rooms/${roomId}/participants/${owner.userId}`), {
+  await set(ref(rtdb, `rooms/${roomId}`), roomPayload);
+  await set(ref(rtdb, `rooms/${roomId}/participants/${owner.userId}`), {
     userId: owner.userId,
     username: owner.username,
     isOnline: true,
@@ -155,13 +173,13 @@ export async function createRoom({
 export async function deleteRoom(roomId, requesterUserId) {
   const cleanId = String(roomId || '').trim().toUpperCase();
   if (!cleanId) return;
-  const snap = await get(ref(db, `rooms/${cleanId}`));
+  const snap = await get(ref(rtdb, `rooms/${cleanId}`));
   if (!snap.exists()) return;
   const data = snap.val() || {};
   if (!isUnknownOwner(data) && requesterUserId && data.ownerId !== requesterUserId) {
     throw new Error('Bu odayı yalnızca oda sahibi silebilir.');
   }
-  await remove(ref(db, `rooms/${cleanId}`));
+  await remove(ref(rtdb, `rooms/${cleanId}`));
 }
 
 export async function verifyAndPrepareRoomJoin(roomId, enteredPassword = '') {
@@ -169,17 +187,17 @@ export async function verifyAndPrepareRoomJoin(roomId, enteredPassword = '') {
   if (!cleanId) {
     throw new Error('Geçerli bir oda kodu gir.');
   }
-  const snap = await get(ref(db, `rooms/${cleanId}`));
+  const snap = await get(ref(rtdb, `rooms/${cleanId}`));
   if (!snap.exists()) {
     throw new Error('Bu oda bulunamadı veya kapatılmış.');
   }
   const roomData = snap.val();
   if (isUnknownOwner(roomData)) {
-    await remove(ref(db, `rooms/${cleanId}`));
+    await remove(ref(rtdb, `rooms/${cleanId}`));
     throw new Error('Sahibi bilinmeyen geçersiz oda kaldırıldı.');
   }
   if (roomData.hasPassword) {
-    const ok = await verifyPassword(String(enteredPassword || ''), roomData.passwordHash || '');
+    const ok = await verifyRoomPassword(String(enteredPassword || ''), roomData.passwordHash || '');
     if (!ok) {
       throw new Error('Oda şifresi hatalı.');
     }
@@ -188,7 +206,7 @@ export async function verifyAndPrepareRoomJoin(roomId, enteredPassword = '') {
 }
 
 export function subscribeActiveRooms(callback) {
-  const roomsRef = ref(db, 'rooms');
+  const roomsRef = ref(rtdb, 'rooms');
   return onValue(roomsRef, (snap) => {
     const now = Date.now();
     const list = [];
@@ -198,7 +216,7 @@ export function subscribeActiveRooms(callback) {
         if (!room || typeof room !== 'object') return;
 
         if (isUnknownOwner(room)) {
-          remove(ref(db, `rooms/${roomId}`)).catch(() => {});
+          remove(ref(rtdb, `rooms/${roomId}`)).catch(() => {});
           return;
         }
 
@@ -211,7 +229,7 @@ export function subscribeActiveRooms(callback) {
           const lastSeen = Number(p.lastSeen || 0);
           const age = now - lastSeen;
           if (age > PRESENCE_TIMEOUT_MS) {
-            remove(ref(db, `rooms/${roomId}/participants/${uid}`)).catch(() => {});
+            remove(ref(rtdb, `rooms/${roomId}/participants/${uid}`)).catch(() => {});
           } else {
             hasAnyRecentParticipant = true;
             if (p.isOnline) activeCount++;
@@ -220,7 +238,7 @@ export function subscribeActiveRooms(callback) {
 
         const roomAge = now - Number(room.createdAt || now);
         if (!hasAnyRecentParticipant && roomAge > 15000) {
-          remove(ref(db, `rooms/${roomId}`)).catch(() => {});
+          remove(ref(rtdb, `rooms/${roomId}`)).catch(() => {});
           return;
         }
 
@@ -244,7 +262,7 @@ export function subscribeActiveRooms(callback) {
 
 export async function touchRoomHeartbeat(roomId, userId) {
   if (!roomId || !userId) return;
-  await update(ref(db, `rooms/${roomId}/participants/${userId}`), {
+  await update(ref(rtdb, `rooms/${roomId}/participants/${userId}`), {
     isOnline: true,
     lastSeen: Date.now()
   }).catch(() => {});
