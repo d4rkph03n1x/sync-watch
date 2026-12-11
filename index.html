@@ -362,7 +362,7 @@
                   <!-- Sağ Alt Köşeden Yukarı Süzülen Tam Metin Mesaj & Katılım Bildirimleri -->
                   <div id="fsFloatingToastStack" class="fs-floating-stack"></div>
 
-                  <!-- Yan Tarafta Sadece Mesaj İkonu (Normalde Hafif Saydam, Üzerine Gelince Belirgin) -->
+                  <!-- Yan Tarafta Sadece Mesaj İkonu (Büyütme Tuşunu Kapatmayan Konumda) -->
                   <button id="btnToggleTransparentChat" type="button" class="btn btn-sm chat-icon-fab" title="Şeffaf Sohbet" aria-label="Şeffaf Sohbet">
                     <i class="bi bi-chat-dots-fill"></i>
                   </button>
@@ -515,7 +515,8 @@
       subscribeActiveRooms,
       verifyAndPrepareRoomJoin,
       getInviteLinkForRoom,
-      getRoomIdFromCurrentUrl
+      getRoomIdFromCurrentUrl,
+      setRoomUrlParam
     } from './js/lobby-manager.js';
     import { RoomSyncController } from './js/room-sync.js';
     import { RoomModerationController, showCenterToast } from './js/room-moderation.js';
@@ -545,27 +546,27 @@
     let foldersCache = [];
     let syncController = null;
     let modController = null;
+    let promotingFullscreen = false;
 
     // Tarayıcı <video> elemanını tek başına tam ekrana alırsa kapsayıcı (#playerStageWrap) tam ekranına aktar
-    function promoteStageToFullscreen() {
+    function handleFullscreenChange() {
+      if (promotingFullscreen) return;
       const stageEl = document.getElementById('playerStageWrap');
       const videoEl = document.getElementById('roomVideoPlayer');
       const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-      if (fsEl === videoEl && stageEl) {
-        const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
-        const reqFn = stageEl.requestFullscreen || stageEl.webkitRequestFullscreen;
-        if (typeof exitFn === 'function' && typeof reqFn === 'function') {
-          Promise.resolve(exitFn.call(document))
-            .catch(() => {})
-            .finally(() => {
-              reqFn.call(stageEl).catch(() => {});
-            });
-        }
+
+      if (fsEl === videoEl && stageEl && stageEl.requestFullscreen) {
+        promotingFullscreen = true;
+        stageEl.requestFullscreen().catch(() => {}).finally(() => {
+          setTimeout(() => {
+            promotingFullscreen = false;
+          }, 250);
+        });
       }
     }
 
-    document.addEventListener('fullscreenchange', promoteStageToFullscreen);
-    document.addEventListener('webkitfullscreenchange', promoteStageToFullscreen);
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
 
     const statusBox = document.getElementById('dbStatusBox');
     const info = checkFirebaseConnection();
@@ -691,6 +692,7 @@
       teardownRoomControllers();
       currentRoomId = roomData.roomId;
       saveActiveRoomId(roomData.roomId);
+      setRoomUrlParam(roomData.roomId);
       isCurrentRoomOwner = String(roomData.ownerId || '').trim() === String(session.userId || '').trim();
 
       document.getElementById('ownerChangeSourceWrap').classList.toggle('d-none', !isCurrentRoomOwner);
@@ -730,6 +732,7 @@
         },
         onKicked: (reason) => {
           saveActiveRoomId('');
+          setRoomUrlParam('');
           teardownRoomControllers();
           showCenterToast(reason, 'danger', 2600);
           navigateTo('lobby');
@@ -737,6 +740,7 @@
         },
         onRoomClosed: (msg) => {
           saveActiveRoomId('');
+          setRoomUrlParam('');
           teardownRoomControllers();
           showCenterToast(msg, 'info', 2200);
           navigateTo('lobby');
@@ -777,6 +781,7 @@
 
     document.getElementById('btnLeaveRoom').addEventListener('click', async () => {
       saveActiveRoomId('');
+      setRoomUrlParam('');
       if (syncController) {
         await syncController.leaveRoomVoluntarily();
       }
@@ -912,6 +917,7 @@
           await deleteRoom(targetRoomId, session.userId);
           if (getSavedActiveRoomId() === targetRoomId) {
             saveActiveRoomId('');
+            setRoomUrlParam('');
           }
           showLobbyAlert(`${targetRoomId} odası silindi.`, 'success');
         } catch (err) {
@@ -1393,6 +1399,7 @@
 
     document.getElementById('btnLogoutUser').addEventListener('click', () => {
       saveActiveRoomId('');
+      setRoomUrlParam('');
       teardownRoomControllers();
       logoutUser();
       navigateTo('auth');
@@ -1400,6 +1407,7 @@
 
     document.getElementById('btnBrandHome')?.addEventListener('click', async () => {
       saveActiveRoomId('');
+      setRoomUrlParam('');
       if (syncController) {
         await syncController.leaveRoomVoluntarily();
       }

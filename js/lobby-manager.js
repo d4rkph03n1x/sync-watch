@@ -1,21 +1,59 @@
-import { rtdb } from './firebase-config.js';
-import {
-  ref,
-  set,
-  get,
-  remove,
-  onValue,
-  serverTimestamp
-} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
-import { sha256Hex } from './auth-service.js';
+import { db, ref, set, get, update, remove, onValue } from './firebase-config.js';
+import { hashPassword, verifyPassword } from './auth-service.js';
+import { detectMediaKind, getDefaultTitleFromUrl } from './media-library.js';
 
-function generateRoomId() {
+const PRESENCE_TIMEOUT_MS = 60 * 1000;
+
+export function generateRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = '';
-  for (let i = 0; i < 6; i += 1) {
-    code += chars[Math.floor(Math.random() * chars.length)];
+  let part = '';
+  for (let i = 0; i < 5; i++) {
+    part += chars.charAt(Math.floor(Math.random() * chars.length));
   }
-  return `ODA-${code}`;
+  return `ODA-${part}`;
+}
+
+export function setRoomUrlParam(roomId) {
+  try {
+    const url = new URL(window.location.href);
+    if (roomId) {
+      url.searchParams.set('room', roomId);
+    } else {
+      url.searchParams.delete('room');
+    }
+    window.history.replaceState({}, '', url.toString());
+  } catch {}
+}
+
+export function getRoomIdFromCurrentUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const qRoom = params.get('room');
+    if (qRoom) return qRoom.trim().toUpperCase();
+
+    const hash = window.location.hash || '';
+    const match = hash.match(/room=([A-Za-z0-9_-]+)/i);
+    return match ? match[1].trim().toUpperCase() : '';
+  } catch {
+    return '';
+  }
+}
+
+export function getInviteLinkForRoom(roomId) {
+  const url = new URL(window.location.href);
+  url.searchParams.set('room', roomId);
+  return url.toString();
+}
+
+function isUnknownOwner(room) {
+  if (!room || typeof room !== 'object') return true;
+  const ownerId = String(room.ownerId || '').trim();
+  const ownerName = String(room.ownerName || '').trim().toLowerCase();
+  if (!ownerId) return true;
+  if (!ownerName || ownerName === 'sahibi bilinmiyor' || ownerName === 'bilinmiyor' || ownerName === 'unknown') {
+    return true;
+  }
+  return false;
 }
 
 export async function createRoom({
@@ -29,150 +67,181 @@ export async function createRoom({
   startAt = 0,
   owner
 }) {
-  if (!owner || !owner.userId) {
-    throw new Error('Oda oluşturmak için önce giriş yapmalısın.');
+  if (!owner?.userId) {
+    throw new Error('Oda oluşturmak için giriş yapmalısın.');
   }
-
-  const cleanName = String(roomName ?? '').trim() || `${owner.username} Odası`;
-  const trimmedPass = String(password ?? '').trim();
-  const passwordHash = trimmedPass ? await sha256Hex(trimmedPass) : null;
+  const cleanName = String(roomName || '').trim();
+  if (!cleanName) {
+    throw new Error('Lütfen bir oda adı gir.');
+  }
 
   let queue = [];
   if (Array.isArray(playlistQueue) && playlistQueue.length > 0) {
-    queue = playlistQueue.map((item, idx) => ({
-      title: item.title || `Video ${idx + 1}`,
-      videoUrl: item.videoUrl
-    }));
-  } else if (String(singleVideoUrl ?? '').trim()) {
-    const cleanUrl = String(singleVideoUrl).trim();
+    queue = playlistQueue.map((item, idx) => {
+      const kind = detectMediaKind(item.videoUrl);
+      return {
+        id: item.id || `q_${idx}`,
+        title: item.title || getDefaultTitleFromUrl(item.videoUrl, kind),
+        videoUrl: item.videoUrl,
+        mediaType: kind
+      };
+    });
+  } else if (String(singleVideoUrl || '').trim()) {
+    const u = String(singleVideoUrl).trim();
+    const kind = detectMediaKind(u);
     queue = [
       {
-        title:
-          String(singleVideoTitle ?? '').trim() ||
-          decodeURIComponent(cleanUrl.split('/').pop()?.split('?')[0] || 'Video'),
-        videoUrl: cleanUrl
+        id: 'single_0',
+        title: String(singleVideoTitle || '').trim() || getDefaultTitleFromUrl(u, kind),
+        videoUrl: u,
+        mediaType: kind
       }
     ];
   }
 
-  const safeIndex = Math.max(0, Math.min(Number(startIndex) || 0, Math.max(0, queue.length - 1)));
-  const activeItem = queue[safeIndex] || { title: 'Henüz Video Seçilmedi', videoUrl: '' };
+  const safeIdx = Math.max(0, Math.min(Number(startIndex) || 0, Math.max(0, queue.length - 1)));
+  const activeItem = queue[safeIdx] || null;
+  const initialUrl = activeItem ? activeItem.videoUrl : '';
+  const initialTitle = activeItem ? activeItem.title : 'Henüz video seçilmedi';
+  const initialType = activeItem ? activeItem.mediaType : 'none';
 
-  const roomId = generateRoomId();
-  const roomRef = ref(rtdb, `rooms/${roomId}`);
+  const roomId = generateRoomCode();
+  const trimmedPass = String(password || '');
+  const hasPassword = trimmedPass.length > 0;
+  const passwordHash = hasPassword ? await hashPassword(trimmedPass) : '';
 
-  await set(roomRef, {
+  const now = Date.now();
+  const roomPayload = {
     roomId,
     name: cleanName,
-    playlistName: cleanName && Array.isArray(playlistQueue) && playlistQueue.length > 0 ? playlistName : '',
-    hasPassword: Boolean(passwordHash),
-    passwordHash,
-    ownerId: String(owner.userId).trim(),
+    ownerId: owner.userId,
     ownerName: owner.username,
-    createdAt: serverTimestamp(),
+    hasPassword,
+    passwordHash,
+    playlistName: String(playlistName || '').trim(),
     queue,
-    currentIndex: safeIndex,
+    currentIndex: safeIdx,
+    createdAt: now,
+    updatedAt: now,
     playback: {
-      videoUrl: activeItem.videoUrl,
-      videoTitle: activeItem.title,
+      videoUrl: initialUrl,
+      videoTitle: initialTitle,
+      mediaType: initialType,
+      currentTime: Number(startAt) || 0,
       isPlaying: false,
-      currentTime: Math.max(0, Number(startAt) || 0),
-      updatedAt: Date.now(),
+      updatedAt: now,
       updatedBy: owner.userId
     }
+  };
+
+  await set(ref(db, `rooms/${roomId}`), roomPayload);
+  await set(ref(db, `rooms/${roomId}/participants/${owner.userId}`), {
+    userId: owner.userId,
+    username: owner.username,
+    isOnline: true,
+    isMuted: false,
+    lastSeen: now,
+    joinedAt: now
   });
 
   return roomId;
 }
 
 export async function deleteRoom(roomId, requesterUserId) {
-  const cleanRoomId = String(roomId ?? '').trim();
-  if (!cleanRoomId) throw new Error('Geçersiz oda kodu.');
-
-  const roomRef = ref(rtdb, `rooms/${cleanRoomId}`);
-  const snap = await get(roomRef);
-  if (!snap.exists()) {
-    return;
-  }
-
-  const roomData = snap.val() || {};
-  const ownerId = String(roomData.ownerId ?? '').trim();
-  const reqId = String(requesterUserId ?? '').trim();
-
-  if (ownerId && reqId && ownerId !== reqId) {
+  const cleanId = String(roomId || '').trim().toUpperCase();
+  if (!cleanId) return;
+  const snap = await get(ref(db, `rooms/${cleanId}`));
+  if (!snap.exists()) return;
+  const data = snap.val() || {};
+  if (!isUnknownOwner(data) && requesterUserId && data.ownerId !== requesterUserId) {
     throw new Error('Bu odayı yalnızca oda sahibi silebilir.');
   }
-
-  await remove(roomRef);
+  await remove(ref(db, `rooms/${cleanId}`));
 }
 
-export function subscribeActiveRooms(callback) {
-  const roomsRef = ref(rtdb, 'rooms');
-  return onValue(
-    roomsRef,
-    (snapshot) => {
-      const rooms = [];
-      if (snapshot.exists()) {
-        snapshot.forEach((child) => {
-          const val = child.val() || {};
-          const participantsObj = val.participants || {};
-          const activeCount = Object.values(participantsObj).filter(
-            (p) => p && p.status !== 'kicked' && p.status !== 'left'
-          ).length;
-
-          const queueLen = Array.isArray(val.queue) ? val.queue.length : 0;
-
-          rooms.push({
-            roomId: String(val.roomId || child.key).trim(),
-            name: val.name || child.key,
-            playlistName: val.playlistName || '',
-            queueCount: queueLen,
-            hasPassword: Boolean(val.hasPassword),
-            ownerId: String(val.ownerId ?? '').trim(),
-            ownerName: val.ownerName || 'Bilinmiyor',
-            videoTitle: val.playback?.videoTitle || '',
-            activeCount
-          });
-        });
-      }
-      callback(rooms);
-    },
-    (err) => {
-      console.error('Aktif odalar dinlenirken hata:', err);
-      callback([]);
-    }
-  );
-}
-
-export async function verifyAndPrepareRoomJoin(roomId, plainPassword = '') {
-  const cleanId = String(roomId ?? '').trim();
+export async function verifyAndPrepareRoomJoin(roomId, enteredPassword = '') {
+  const cleanId = String(roomId || '').trim().toUpperCase();
   if (!cleanId) {
-    throw new Error('Geçersiz oda kodu.');
+    throw new Error('Geçerli bir oda kodu gir.');
   }
-
-  const roomSnap = await get(ref(rtdb, `rooms/${cleanId}`));
-  if (!roomSnap.exists()) {
+  const snap = await get(ref(db, `rooms/${cleanId}`));
+  if (!snap.exists()) {
     throw new Error('Bu oda bulunamadı veya kapatılmış.');
   }
-
-  const roomData = roomSnap.val();
-  if (roomData.hasPassword && roomData.passwordHash) {
-    const inputHash = await sha256Hex(String(plainPassword ?? '').trim());
-    if (inputHash !== roomData.passwordHash) {
+  const roomData = snap.val();
+  if (isUnknownOwner(roomData)) {
+    await remove(ref(db, `rooms/${cleanId}`));
+    throw new Error('Sahibi bilinmeyen geçersiz oda kaldırıldı.');
+  }
+  if (roomData.hasPassword) {
+    const ok = await verifyPassword(String(enteredPassword || ''), roomData.passwordHash || '');
+    if (!ok) {
       throw new Error('Oda şifresi hatalı.');
     }
   }
-
   return roomData;
 }
 
-export function getInviteLinkForRoom(roomId) {
-  const url = new URL(window.location.href);
-  url.searchParams.set('room', roomId);
-  return url.toString();
+export function subscribeActiveRooms(callback) {
+  const roomsRef = ref(db, 'rooms');
+  return onValue(roomsRef, (snap) => {
+    const now = Date.now();
+    const list = [];
+    if (snap.exists()) {
+      const raw = snap.val() || {};
+      Object.entries(raw).forEach(([roomId, room]) => {
+        if (!room || typeof room !== 'object') return;
+
+        // Sahibi bilinmeyen / geçersiz odaları hem listeden çıkar hem veritabanından sil
+        if (isUnknownOwner(room)) {
+          remove(ref(db, `rooms/${roomId}`)).catch(() => {});
+          return;
+        }
+
+        const participants = room.participants || {};
+        let activeCount = 0;
+        let hasAnyRecentParticipant = false;
+
+        Object.entries(participants).forEach(([uid, p]) => {
+          if (!p) return;
+          const lastSeen = Number(p.lastSeen || 0);
+          const age = now - lastSeen;
+          if (age > PRESENCE_TIMEOUT_MS) {
+            remove(ref(db, `rooms/${roomId}/participants/${uid}`)).catch(() => {});
+          } else {
+            hasAnyRecentParticipant = true;
+            if (p.isOnline) activeCount++;
+          }
+        });
+
+        const roomAge = now - Number(room.createdAt || now);
+        if (!hasAnyRecentParticipant && roomAge > 15000) {
+          remove(ref(db, `rooms/${roomId}`)).catch(() => {});
+          return;
+        }
+
+        const queueArr = Array.isArray(room.queue) ? room.queue : [];
+        list.push({
+          roomId: room.roomId || roomId,
+          name: room.name || roomId,
+          ownerId: room.ownerId,
+          ownerName: room.ownerName,
+          hasPassword: Boolean(room.hasPassword),
+          queueCount: queueArr.length,
+          activeCount,
+          createdAt: room.createdAt || 0
+        });
+      });
+    }
+    list.sort((a, b) => b.createdAt - a.createdAt);
+    callback(list);
+  });
 }
 
-export function getRoomIdFromCurrentUrl() {
-  const params = new URLSearchParams(window.location.search);
-  return params.get('room') || '';
+export async function touchRoomHeartbeat(roomId, userId) {
+  if (!roomId || !userId) return;
+  await update(ref(db, `rooms/${roomId}/participants/${userId}`), {
+    isOnline: true,
+    lastSeen: Date.now()
+  }).catch(() => {});
 }
