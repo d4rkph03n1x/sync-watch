@@ -49,6 +49,7 @@ export class RoomSyncController {
   constructor({
     roomId,
     user,
+    ownerId = null,
     videoEl,
     ytContainerEl,
     onStateChange,
@@ -59,6 +60,7 @@ export class RoomSyncController {
   }) {
     this.roomId = roomId;
     this.user = user;
+    this.ownerId = ownerId;
     this.videoEl = videoEl;
     this.ytContainerEl = ytContainerEl;
     this.onStateChange = onStateChange || (() => {});
@@ -76,6 +78,10 @@ export class RoomSyncController {
     this.ytSeekWatchTimer = null;
 
     this.isRemoteAction = false;
+    this.remoteLockTimer = null;
+    this.hasJoinedInitialSync = false;
+    this.lastHandledForceSyncId = null;
+
     this.currentSourceUrl = '';
     this.currentTitle = '';
     this.queue = [];
@@ -93,6 +99,24 @@ export class RoomSyncController {
     this.subscribeRoomSync();
   }
 
+  isRoomOwner() {
+    if (!this.ownerId) return false;
+    return String(this.user?.userId ?? '').trim() === String(this.ownerId).trim();
+  }
+
+  lockRemoteAction(durationMs = 1300) {
+    this.isRemoteAction = true;
+    clearTimeout(this.remoteLockTimer);
+    this.remoteLockTimer = setTimeout(() => {
+      if (this.playerMode === 'youtube' && this.ytPlayer && typeof this.ytPlayer.getCurrentTime === 'function') {
+        try {
+          this.lastYtTime = Number(this.ytPlayer.getCurrentTime()) || 0;
+        } catch {}
+      }
+      this.isRemoteAction = false;
+    }, durationMs);
+  }
+
   getCurrentMediaSeconds() {
     if (this.playerMode === 'youtube' && this.ytPlayer && typeof this.ytPlayer.getCurrentTime === 'function') {
       return Number(this.ytPlayer.getCurrentTime()) || 0;
@@ -105,6 +129,13 @@ export class RoomSyncController {
       return Number(this.ytPlayer.getDuration()) || 0;
     }
     return Number(this.videoEl?.duration) || 0;
+  }
+
+  isCurrentlyPlaying() {
+    if (this.playerMode === 'youtube' && this.ytPlayer && typeof this.ytPlayer.getPlayerState === 'function' && window.YT) {
+      return this.ytPlayer.getPlayerState() === window.YT.PlayerState.PLAYING;
+    }
+    return Boolean(this.videoEl && !this.videoEl.paused);
   }
 
   bindVideoEvents() {
@@ -146,7 +177,7 @@ export class RoomSyncController {
     };
 
     this.onEndedHandler = () => {
-      if (this.playerMode !== 'html5') return;
+      if (this.playerMode !== 'html5' || !this.isRoomOwner()) return;
       if (this.queue.length > 0 && this.currentIndex + 1 < this.queue.length) {
         this.playQueueIndex(this.currentIndex + 1, { autoPlay: true });
       } else {
@@ -299,6 +330,7 @@ export class RoomSyncController {
 
   async switchToYouTube(videoId, startSecond = 0, autoPlay = false) {
     this.playerMode = 'youtube';
+    this.lockRemoteAction(1600);
     this.videoEl.pause();
     this.videoEl.classList.add('d-none');
     this.ytContainerEl.classList.remove('d-none');
@@ -313,6 +345,7 @@ export class RoomSyncController {
 
     const doLoad = () => {
       if (!this.ytPlayer) return;
+      this.lockRemoteAction(1600);
       const sec = Math.max(0, Math.floor(startSecond || 0));
       if (autoPlay) {
         this.ytPlayer.loadVideoById({ videoId, startSeconds: sec });
@@ -340,6 +373,7 @@ export class RoomSyncController {
               const p = this.pendingYtLoad;
               this.pendingYtLoad = null;
               const sec = Math.max(0, Math.floor(p.startSecond || 0));
+              this.lockRemoteAction(1600);
               if (p.autoPlay) {
                 this.ytPlayer.loadVideoById({ videoId: p.videoId, startSeconds: sec });
               } else {
@@ -368,7 +402,7 @@ export class RoomSyncController {
               this.lastYtTime = nowSec;
               this.pushPlaybackState({ isPlaying: false, currentTime: nowSec });
               this.flushSharedHistory('pause');
-            } else if (state === YT.PlayerState.ENDED) {
+            } else if (state === YT.PlayerState.ENDED && this.isRoomOwner()) {
               if (this.queue.length > 0 && this.currentIndex + 1 < this.queue.length) {
                 this.playQueueIndex(this.currentIndex + 1, { autoPlay: true });
               } else {
@@ -401,6 +435,7 @@ export class RoomSyncController {
 
   switchToHtml5(videoUrl, startSecond = 0, autoPlay = false) {
     this.playerMode = 'html5';
+    this.lockRemoteAction(1400);
     this.ytContainerEl.classList.add('d-none');
     this.videoEl.classList.remove('d-none');
 
@@ -418,6 +453,7 @@ export class RoomSyncController {
     const isHls = videoUrl.toLowerCase().includes('.m3u8');
 
     const applyPositionAndPlay = () => {
+      this.lockRemoteAction(1200);
       if (startSecond > 0) {
         try {
           this.videoEl.currentTime = startSecond;
@@ -445,6 +481,7 @@ export class RoomSyncController {
     const cleanUrl = String(videoUrl ?? '').trim();
     if (!cleanUrl) return;
     this.currentSourceUrl = cleanUrl;
+    this.lockRemoteAction(1400);
 
     const ytId = extractYouTubeId(cleanUrl);
     if (ytId) {
@@ -455,7 +492,7 @@ export class RoomSyncController {
   }
 
   async pushPlaybackState({ isPlaying, currentTime }) {
-    if (!this.currentSourceUrl) return;
+    if (!this.currentSourceUrl || this.isRemoteAction) return;
     await set(ref(rtdb, `rooms/${this.roomId}/playback`), {
       videoUrl: this.currentSourceUrl,
       videoTitle: this.currentTitle,
@@ -477,20 +514,19 @@ export class RoomSyncController {
       currentIndex: index
     });
 
-    await set(ref(rtdb, `rooms/${this.roomId}/playback`), {
+    const pbPayload = {
       videoUrl: target.videoUrl,
       videoTitle: this.currentTitle,
       isPlaying: Boolean(autoPlay),
       currentTime: Math.max(0, Number(startAt) || 0),
       updatedAt: Date.now(),
       updatedBy: this.user.userId
-    });
+    };
 
-    this.isRemoteAction = true;
+    await set(ref(rtdb, `rooms/${this.roomId}/playback`), pbPayload);
+
+    this.lockRemoteAction(1400);
     this.loadMediaSource(target.videoUrl, startAt, autoPlay);
-    setTimeout(() => {
-      this.isRemoteAction = false;
-    }, 350);
   }
 
   async setCustomSource({ videoUrl, videoTitle, startAt = 0, autoPlay = false }) {
@@ -504,25 +540,56 @@ export class RoomSyncController {
         : decodeURIComponent(cleanUrl.split('/').pop()?.split('?')[0] || 'Video'));
     this.currentSourceUrl = cleanUrl;
 
-    await set(ref(rtdb, `rooms/${this.roomId}/playback`), {
+    const pbPayload = {
       videoUrl: cleanUrl,
       videoTitle: this.currentTitle,
       isPlaying: Boolean(autoPlay),
       currentTime: Math.max(0, Number(startAt) || 0),
       updatedAt: Date.now(),
       updatedBy: this.user.userId
-    });
+    };
 
-    this.isRemoteAction = true;
+    await set(ref(rtdb, `rooms/${this.roomId}/playback`), pbPayload);
+
+    this.lockRemoteAction(1400);
     this.loadMediaSource(cleanUrl, startAt, autoPlay);
-    setTimeout(() => {
-      this.isRemoteAction = false;
-    }, 350);
   }
 
-  forceSyncNow() {
-    if (!this.lastPlaybackData) return;
-    this.applyRemotePlayback(this.lastPlaybackData, { forceSeek: true });
+  // Oda sahibi senkron butonuna bastığında odadaki HERKESİ aynı anda yöneticinin saniyesine kilitler
+  async forceSyncNow() {
+    if (!this.currentSourceUrl) {
+      if (this.lastPlaybackData) {
+        this.applyRemotePlayback(this.lastPlaybackData, { forceSeek: true });
+      }
+      return;
+    }
+
+    const now = Date.now();
+    const currentSec = Math.max(0, Number(this.getCurrentMediaSeconds()) || 0);
+    const playing = this.isCurrentlyPlaying();
+
+    const syncSnapshot = {
+      syncId: now,
+      triggeredBy: this.user.userId,
+      videoUrl: this.currentSourceUrl,
+      videoTitle: this.currentTitle,
+      isPlaying: playing,
+      currentTime: currentSec,
+      updatedAt: now
+    };
+
+    await set(ref(rtdb, `rooms/${this.roomId}/playback`), {
+      videoUrl: this.currentSourceUrl,
+      videoTitle: this.currentTitle,
+      isPlaying: playing,
+      currentTime: currentSec,
+      updatedAt: now,
+      updatedBy: this.user.userId
+    });
+
+    await set(ref(rtdb, `rooms/${this.roomId}/forceSync`), syncSnapshot);
+    this.lastHandledForceSyncId = now;
+    this.applyRemotePlayback(syncSnapshot, { forceSeek: true });
   }
 
   applyRemotePlayback(pb, { forceSeek = false } = {}) {
@@ -533,9 +600,9 @@ export class RoomSyncController {
     const elapsedSinceUpdate = pb.isPlaying
       ? Math.max(0, (Date.now() - (Number(pb.updatedAt) || Date.now())) / 1000)
       : 0;
-    const expectedTime = (Number(pb.currentTime) || 0) + elapsedSinceUpdate;
+    const expectedTime = Math.max(0, (Number(pb.currentTime) || 0) + elapsedSinceUpdate);
 
-    this.isRemoteAction = true;
+    this.lockRemoteAction(forceSeek ? 1500 : 1000);
 
     const sourceChanged = pb.videoUrl !== this.currentSourceUrl;
     if (sourceChanged) {
@@ -578,10 +645,6 @@ export class RoomSyncController {
       queue: this.queue,
       currentIndex: this.currentIndex
     });
-
-    setTimeout(() => {
-      this.isRemoteAction = false;
-    }, 350);
   }
 
   subscribeRoomSync() {
@@ -602,9 +665,21 @@ export class RoomSyncController {
     });
 
     const pbUnsub = onValue(ref(rtdb, `rooms/${this.roomId}/playback`), (snap) => {
-      if (snap.exists()) {
-        this.applyRemotePlayback(snap.val());
-      }
+      if (!snap.exists()) return;
+      const pb = snap.val();
+      // Yeni katılan kullanıcı ilk kez oda verisini okuduğunda videoyu başa çekmeden oda zamanına hizalanır
+      const isInitialJoinSync = !this.hasJoinedInitialSync;
+      this.hasJoinedInitialSync = true;
+      this.applyRemotePlayback(pb, { forceSeek: isInitialJoinSync });
+    });
+
+    const forceSyncUnsub = onValue(ref(rtdb, `rooms/${this.roomId}/forceSync`), (snap) => {
+      if (!snap.exists()) return;
+      const fs = snap.val();
+      if (!fs || !fs.syncId) return;
+      if (fs.syncId === this.lastHandledForceSyncId) return;
+      this.lastHandledForceSyncId = fs.syncId;
+      this.applyRemotePlayback(fs, { forceSeek: true });
     });
 
     const meUnsub = onValue(
@@ -618,7 +693,7 @@ export class RoomSyncController {
       }
     );
 
-    this.unsubscribers.push(roomExistsUnsub, queueUnsub, idxUnsub, pbUnsub, meUnsub);
+    this.unsubscribers.push(roomExistsUnsub, queueUnsub, idxUnsub, pbUnsub, forceSyncUnsub, meUnsub);
   }
 
   destroy() {
@@ -626,6 +701,7 @@ export class RoomSyncController {
     clearInterval(this.historyTimer);
     clearInterval(this.offlineMonitorTimer);
     clearInterval(this.ytSeekWatchTimer);
+    clearTimeout(this.remoteLockTimer);
 
     this.videoEl.removeEventListener('play', this.onPlayHandler);
     this.videoEl.removeEventListener('pause', this.onPauseHandler);
