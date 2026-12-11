@@ -520,6 +520,26 @@
     import { RoomSyncController } from './js/room-sync.js';
     import { RoomModerationController, showCenterToast } from './js/room-moderation.js';
 
+    const ACTIVE_ROOM_STORAGE_KEY = 'syncwatch_active_room_id';
+
+    function saveActiveRoomId(roomId) {
+      try {
+        if (roomId) {
+          localStorage.setItem(ACTIVE_ROOM_STORAGE_KEY, String(roomId));
+        } else {
+          localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
+        }
+      } catch {}
+    }
+
+    function getSavedActiveRoomId() {
+      try {
+        return localStorage.getItem(ACTIVE_ROOM_STORAGE_KEY) || '';
+      } catch {
+        return '';
+      }
+    }
+
     let currentRoomId = '';
     let isCurrentRoomOwner = false;
     let foldersCache = [];
@@ -649,6 +669,7 @@
 
       teardownRoomControllers();
       currentRoomId = roomData.roomId;
+      saveActiveRoomId(roomData.roomId);
       isCurrentRoomOwner = String(roomData.ownerId || '').trim() === String(session.userId || '').trim();
 
       document.getElementById('ownerChangeSourceWrap').classList.toggle('d-none', !isCurrentRoomOwner);
@@ -687,12 +708,14 @@
           renderRoomQueue(q, idx);
         },
         onKicked: (reason) => {
+          saveActiveRoomId('');
           teardownRoomControllers();
           showCenterToast(reason, 'danger', 2600);
           navigateTo('lobby');
           renderLibraryAndHistory();
         },
         onRoomClosed: (msg) => {
+          saveActiveRoomId('');
           teardownRoomControllers();
           showCenterToast(msg, 'info', 2200);
           navigateTo('lobby');
@@ -732,6 +755,7 @@
     }
 
     document.getElementById('btnLeaveRoom').addEventListener('click', async () => {
+      saveActiveRoomId('');
       if (syncController) {
         await syncController.leaveRoomVoluntarily();
       }
@@ -865,6 +889,9 @@
         if (!window.confirm(`${targetRoomId} odasını kalıcı olarak silmek istiyor musun?`)) return;
         try {
           await deleteRoom(targetRoomId, session.userId);
+          if (getSavedActiveRoomId() === targetRoomId) {
+            saveActiveRoomId('');
+          }
           showLobbyAlert(`${targetRoomId} odası silindi.`, 'success');
         } catch (err) {
           showLobbyAlert(err.message, 'danger');
@@ -1344,12 +1371,14 @@
     });
 
     document.getElementById('btnLogoutUser').addEventListener('click', () => {
+      saveActiveRoomId('');
       teardownRoomControllers();
       logoutUser();
       navigateTo('auth');
     });
 
     document.getElementById('btnBrandHome')?.addEventListener('click', async () => {
+      saveActiveRoomId('');
       if (syncController) {
         await syncController.leaveRoomVoluntarily();
       }
@@ -1364,10 +1393,14 @@
     if (existingSession) {
       navigateTo('lobby');
       await renderLibraryAndHistory();
-      const invitedRoom = getRoomIdFromCurrentUrl();
-      if (invitedRoom) {
-        const snap = await verifyAndPrepareRoomJoin(invitedRoom, '').catch(() => null);
-        if (snap) await enterRoomView(snap);
+      const targetRoomId = getRoomIdFromCurrentUrl() || getSavedActiveRoomId();
+      if (targetRoomId) {
+        const snap = await verifyAndPrepareRoomJoin(targetRoomId, '').catch(() => null);
+        if (snap) {
+          await enterRoomView(snap);
+        } else if (!getRoomIdFromCurrentUrl()) {
+          saveActiveRoomId('');
+        }
       }
     }
   </script>
