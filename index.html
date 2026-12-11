@@ -349,13 +349,13 @@
           <div id="mobileStickyVideoCol" class="mobile-sticky-video">
             <div class="card mb-3">
               <div class="card-body p-2 p-md-3">
-                <div id="playerStageWrap" class="video-stage-wrap ratio ratio-16x9">
+                <div id="playerStageWrap" class="video-stage-wrap">
                   <span id="bufferingAlertBadge" class="badge text-bg-warning text-dark buffering-badge d-none">
                     <span class="spinner-border spinner-border-sm me-1"></span> Yükleniyor (Buffering)...
                   </span>
 
                   <video id="roomVideoPlayer" controls playsinline></video>
-                  <div id="ytPlayerContainer" class="w-100 h-100 d-none">
+                  <div id="ytPlayerContainer" class="d-none">
                     <div id="ytPlayerHost"></div>
                   </div>
 
@@ -545,6 +545,27 @@
     let foldersCache = [];
     let syncController = null;
     let modController = null;
+
+    // Tarayıcı <video> elemanını tek başına tam ekrana alırsa kapsayıcı (#playerStageWrap) tam ekranına aktar
+    function promoteStageToFullscreen() {
+      const stageEl = document.getElementById('playerStageWrap');
+      const videoEl = document.getElementById('roomVideoPlayer');
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fsEl === videoEl && stageEl) {
+        const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+        const reqFn = stageEl.requestFullscreen || stageEl.webkitRequestFullscreen;
+        if (typeof exitFn === 'function' && typeof reqFn === 'function') {
+          Promise.resolve(exitFn.call(document))
+            .catch(() => {})
+            .finally(() => {
+              reqFn.call(stageEl).catch(() => {});
+            });
+        }
+      }
+    }
+
+    document.addEventListener('fullscreenchange', promoteStageToFullscreen);
+    document.addEventListener('webkitfullscreenchange', promoteStageToFullscreen);
 
     const statusBox = document.getElementById('dbStatusBox');
     const info = checkFirebaseConnection();
