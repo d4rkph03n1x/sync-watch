@@ -21,19 +21,15 @@
   display: block;
 }
 
-/* Kapsayıcı tam ekrandayken tüm ekranı kaplasın ve içindeki katmanlar üstte kalsın */
 .video-stage-wrap:fullscreen,
 .video-stage-wrap:-webkit-full-screen {
   position: fixed !important;
   inset: 0 !important;
   width: 100vw !important;
   height: 100vh !important;
-  max-width: none !important;
-  max-height: none !important;
   aspect-ratio: auto !important;
   border-radius: 0 !important;
   z-index: 2147483640 !important;
-  background: #000 !important;
 }
 
 .buffering-badge {
@@ -44,37 +40,11 @@
   pointer-events: none;
 }
 
-/* Sağ alt köşede tam ekran butonu (MP4 ve YouTube dahil her modda kapsayıcıyı tam ekran yapar) */
-.stage-fullscreen-btn {
+/* Sağ tarafta kendi tam ekran butonu (sohbet butonunun hemen üstünde) */
+.stage-fs-fab {
   position: absolute;
   right: 14px;
-  bottom: 14px;
-  z-index: 2147483646;
-  width: 38px;
-  height: 38px;
-  border-radius: 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(15, 23, 42, 0.45);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  opacity: 0.72;
-  transition: opacity 0.2s ease, background-color 0.2s ease;
-}
-
-.stage-fullscreen-btn:hover,
-.stage-fullscreen-btn:focus {
-  opacity: 1;
-  background: rgba(15, 23, 42, 0.82);
-  color: #fff;
-}
-
-/* Sağ tarafta mesaj ikonu: ekran büyüt butonunun üzerinde, çakışmadan */
-.chat-icon-fab {
-  position: absolute;
-  right: 14px;
-  bottom: 64px;
+  bottom: 132px;
   z-index: 2147483646;
   width: 40px;
   height: 40px;
@@ -83,9 +53,37 @@
   align-items: center;
   justify-content: center;
   background: rgba(15, 23, 42, 0.28);
-  color: rgba(255, 255, 255, 0.8);
+  color: rgba(255, 255, 255, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.24);
-  opacity: 0.65;
+  opacity: 0.62;
+  transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.stage-fs-fab:hover,
+.stage-fs-fab:focus,
+.stage-fs-fab.active {
+  opacity: 1;
+  background: rgba(13, 110, 253, 0.82);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.55);
+}
+
+/* Sağ tarafta mesaj ikonu: tam ekran butonunun hemen altında */
+.chat-icon-fab {
+  position: absolute;
+  right: 14px;
+  bottom: 84px;
+  z-index: 2147483646;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.28);
+  color: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  opacity: 0.62;
   transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease;
 }
 
@@ -93,7 +91,7 @@
 .chat-icon-fab:focus,
 .chat-icon-fab.active {
   opacity: 1;
-  background: rgba(13, 110, 253, 0.85);
+  background: rgba(13, 110, 253, 0.82);
   color: #fff;
   border-color: rgba(255, 255, 255, 0.55);
 }
@@ -102,8 +100,8 @@
 .glass-chat-panel {
   position: absolute;
   top: 14px;
-  right: 64px;
-  bottom: 64px;
+  right: 62px;
+  bottom: 84px;
   width: min(340px, 74vw);
   z-index: 2147483647;
   display: flex;
@@ -129,23 +127,23 @@
 
 /* Yalnızca mesaj kutularının arkası hafif saydam */
 .glass-chat-item {
-  background: rgba(15, 23, 42, 0.38);
+  background: rgba(15, 23, 42, 0.36);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 8px;
   padding: 6px 9px;
   margin-bottom: 6px;
   font-size: 0.82rem;
   color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.92);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
   word-break: break-word;
   overflow-wrap: anywhere;
   pointer-events: none;
 }
 
 .glass-input {
-  background: rgba(15, 23, 42, 0.48);
+  background: rgba(15, 23, 42, 0.45);
   color: #fff;
-  border-color: rgba(255, 255, 255, 0.32);
+  border-color: rgba(255, 255, 255, 0.3);
 }
 
 .glass-input::placeholder {
@@ -153,7 +151,7 @@
 }
 
 .glass-input:focus {
-  background: rgba(15, 23, 42, 0.68);
+  background: rgba(15, 23, 42, 0.65);
   color: #fff;
   border-color: rgba(13, 110, 253, 0.85);
   box-shadow: none;
@@ -162,14 +160,14 @@
 /* Sağ alt köşeden yukarı süzülen tam metin bildirimler */
 .fs-floating-stack {
   position: absolute;
-  right: 64px;
-  bottom: 20px;
+  right: 62px;
+  bottom: 52px;
   z-index: 2147483645;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
-  max-width: min(460px, 75vw);
+  max-width: min(460px, 76vw);
   pointer-events: none;
 }
 
@@ -179,9 +177,9 @@
   font-size: 0.82rem;
   line-height: 1.38;
   color: #fff;
-  background: rgba(17, 24, 39, 0.48);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.92);
+  background: rgba(17, 24, 39, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
   animation: floatUpFromBottomRight 3.6s ease-out forwards;
   white-space: normal;
   word-break: break-word;
@@ -189,15 +187,19 @@
 }
 
 .floating-chat-bubble.join-notice {
-  background: rgba(25, 135, 84, 0.55);
+  background: rgba(25, 135, 84, 0.52);
 }
 
 .floating-chat-bubble.leave-notice {
-  background: rgba(108, 117, 125, 0.58);
+  background: rgba(108, 117, 125, 0.56);
 }
 
-.floating-chat-bubble.mod-notice {
-  background: rgba(220, 53, 69, 0.6);
+.floating-chat-bubble.mute-notice {
+  background: rgba(217, 119, 6, 0.56);
+}
+
+.floating-chat-bubble.kick-notice {
+  background: rgba(220, 53, 69, 0.58);
 }
 
 @keyframes floatUpFromBottomRight {
@@ -267,29 +269,29 @@
     height: 260px;
   }
 
-  .stage-fullscreen-btn {
-    right: 10px;
-    bottom: 10px;
-    width: 34px;
-    height: 34px;
+  .stage-fs-fab {
+    right: 12px;
+    bottom: 120px;
+    width: 36px;
+    height: 36px;
   }
 
   .chat-icon-fab {
-    right: 10px;
-    bottom: 54px;
+    right: 12px;
+    bottom: 76px;
     width: 36px;
     height: 36px;
   }
 
   .glass-chat-panel {
     right: 54px;
-    bottom: 54px;
+    bottom: 76px;
     width: min(250px, 70vw);
   }
 
   .fs-floating-stack {
     right: 54px;
-    bottom: 18px;
-    max-width: 75vw;
+    bottom: 48px;
+    max-width: 76vw;
   }
 }
