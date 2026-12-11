@@ -36,7 +36,11 @@ export class RoomModerationController {
     participantsContainerEl,
     chatListEl,
     chatFormEl,
-    chatInputEl
+    chatInputEl,
+    transparentChatListEl = null,
+    transparentChatFormEl = null,
+    transparentChatInputEl = null,
+    floatingToastStackEl = null
   }) {
     this.roomId = roomId;
     this.ownerId = ownerId;
@@ -45,9 +49,15 @@ export class RoomModerationController {
     this.chatListEl = chatListEl;
     this.chatFormEl = chatFormEl;
     this.chatInputEl = chatInputEl;
+    this.transparentChatListEl = transparentChatListEl;
+    this.transparentChatFormEl = transparentChatFormEl;
+    this.transparentChatInputEl = transparentChatInputEl;
+    this.floatingToastStackEl = floatingToastStackEl;
 
     this.participants = [];
+    this.knownActiveParticipantIds = null;
     this.messages = [];
+    this.seenMessageIds = null;
     this.amMuted = false;
     this.unsubscribers = [];
     this.sweepTimer = null;
@@ -61,6 +71,40 @@ export class RoomModerationController {
     return String(this.currentUser.userId).trim() === String(this.ownerId).trim();
   }
 
+  spawnFloatingBubble(text, isJoinNotice = false) {
+    if (!this.floatingToastStackEl) return;
+    const bubble = document.createElement('div');
+    bubble.className = `floating-chat-bubble ${isJoinNotice ? 'join-notice' : ''}`;
+    bubble.textContent = text;
+    this.floatingToastStackEl.appendChild(bubble);
+
+    setTimeout(() => {
+      bubble.remove();
+    }, 2650);
+  }
+
+  async sendChatText(rawText, inputElToClear = null) {
+    if (this.amMuted) {
+      showCenterToast('Susturulduğun için mesaj gönderemezsin.', 'warning', 2000);
+      return;
+    }
+    const text = String(rawText ?? '').trim();
+    if (!text) return;
+
+    const now = Date.now();
+    await push(ref(rtdb, `rooms/${this.roomId}/messages`), {
+      senderId: this.currentUser.userId,
+      senderName: this.currentUser.username,
+      text,
+      createdAt: now,
+      expiresAt: now + MESSAGE_TTL_MS
+    });
+
+    if (inputElToClear) {
+      inputElToClear.value = '';
+    }
+  }
+
   bindEvents() {
     this.onChatInputBlocked = (e) => {
       if (this.amMuted) {
@@ -71,31 +115,25 @@ export class RoomModerationController {
       }
     };
 
-    this.chatInputEl.addEventListener('mousedown', this.onChatInputBlocked);
-    this.chatInputEl.addEventListener('focus', this.onChatInputBlocked);
-    this.chatInputEl.addEventListener('keydown', this.onChatInputBlocked);
+    [this.chatInputEl, this.transparentChatInputEl].filter(Boolean).forEach((inp) => {
+      inp.addEventListener('mousedown', this.onChatInputBlocked);
+      inp.addEventListener('focus', this.onChatInputBlocked);
+      inp.addEventListener('keydown', this.onChatInputBlocked);
+    });
 
     this.onChatSubmit = async (e) => {
       e.preventDefault();
-      if (this.amMuted) {
-        showCenterToast('Susturulduğun için mesaj gönderemezsin.', 'warning', 2000);
-        return;
-      }
-      const text = String(this.chatInputEl.value ?? '').trim();
-      if (!text) return;
-
-      const now = Date.now();
-      await push(ref(rtdb, `rooms/${this.roomId}/messages`), {
-        senderId: this.currentUser.userId,
-        senderName: this.currentUser.username,
-        text,
-        createdAt: now,
-        expiresAt: now + MESSAGE_TTL_MS
-      });
-
-      this.chatInputEl.value = '';
+      await this.sendChatText(this.chatInputEl.value, this.chatInputEl);
     };
     this.chatFormEl.addEventListener('submit', this.onChatSubmit);
+
+    if (this.transparentChatFormEl && this.transparentChatInputEl) {
+      this.onTransparentChatSubmit = async (e) => {
+        e.preventDefault();
+        await this.sendChatText(this.transparentChatInputEl.value, this.transparentChatInputEl);
+      };
+      this.transparentChatFormEl.addEventListener('submit', this.onTransparentChatSubmit);
+    }
 
     this.onParticipantClick = async (e) => {
       if (!this.isOwner()) return;
@@ -152,6 +190,20 @@ export class RoomModerationController {
           });
         });
       }
+
+      const currentActiveIds = new Set(list.filter((p) => p.online).map((p) => p.userId));
+      if (this.knownActiveParticipantIds !== null) {
+        for (const p of list) {
+          if (
+            p.online &&
+            p.userId !== this.currentUser.userId &&
+            !this.knownActiveParticipantIds.has(p.userId)
+          ) {
+            this.spawnFloatingBubble(`${p.username} odaya katıldı`, true);
+          }
+        }
+      }
+      this.knownActiveParticipantIds = currentActiveIds;
 
       list.sort((a, b) => {
         if (a.userId === this.ownerId) return -1;
@@ -242,6 +294,7 @@ export class RoomModerationController {
           } else {
             list.push({
               id: child.key,
+              senderId: val.senderId || '',
               senderName: val.senderName || 'Kullanıcı',
               text: val.text || '',
               createdAt,
@@ -252,8 +305,21 @@ export class RoomModerationController {
       }
 
       list.sort((a, b) => a.createdAt - b.createdAt);
+
+      if (this.seenMessageIds === null) {
+        this.seenMessageIds = new Set(list.map((m) => m.id));
+      } else {
+        for (const msg of list) {
+          if (!this.seenMessageIds.has(msg.id)) {
+            this.seenMessageIds.add(msg.id);
+            this.spawnFloatingBubble(`${msg.senderName}: ${msg.text}`, false);
+          }
+        }
+      }
+
       this.messages = list;
       this.renderMessages();
+      this.renderTransparentMessages();
     });
 
     this.unsubscribers.push(unsub);
@@ -272,6 +338,7 @@ export class RoomModerationController {
     if (valid.length !== this.messages.length) {
       this.messages = valid;
       this.renderMessages();
+      this.renderTransparentMessages();
     }
   }
 
@@ -299,12 +366,37 @@ export class RoomModerationController {
       .join('');
   }
 
+  renderTransparentMessages() {
+    if (!this.transparentChatListEl) return;
+
+    if (!this.messages.length) {
+      this.transparentChatListEl.innerHTML = `<div class="glass-chat-item text-center opacity-75">Henüz mesaj yok.</div>`;
+      return;
+    }
+
+    this.transparentChatListEl.innerHTML = this.messages
+      .map(
+        (m) => `
+        <div class="glass-chat-item">
+          <div class="fw-semibold text-info">${m.senderName}</div>
+          <div class="text-break">${m.text}</div>
+        </div>`
+      )
+      .join('');
+    this.transparentChatListEl.scrollTop = this.transparentChatListEl.scrollHeight;
+  }
+
   destroy() {
     clearInterval(this.sweepTimer);
-    this.chatInputEl.removeEventListener('mousedown', this.onChatInputBlocked);
-    this.chatInputEl.removeEventListener('focus', this.onChatInputBlocked);
-    this.chatInputEl.removeEventListener('keydown', this.onChatInputBlocked);
+    [this.chatInputEl, this.transparentChatInputEl].filter(Boolean).forEach((inp) => {
+      inp.removeEventListener('mousedown', this.onChatInputBlocked);
+      inp.removeEventListener('focus', this.onChatInputBlocked);
+      inp.removeEventListener('keydown', this.onChatInputBlocked);
+    });
     this.chatFormEl.removeEventListener('submit', this.onChatSubmit);
+    if (this.transparentChatFormEl) {
+      this.transparentChatFormEl.removeEventListener('submit', this.onTransparentChatSubmit);
+    }
     this.participantsContainerEl.removeEventListener('click', this.onParticipantClick);
     this.unsubscribers.forEach((fn) => fn());
     this.unsubscribers = [];

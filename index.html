@@ -346,48 +346,82 @@
 
       <div class="row g-3">
         <div class="col-12 col-lg-8">
-          <div class="card mb-3">
-            <div class="card-body p-2 p-md-3">
-              <div class="video-stage-wrap ratio ratio-16x9">
-                <span id="bufferingAlertBadge" class="badge text-bg-warning text-dark buffering-badge d-none">
-                  <span class="spinner-border spinner-border-sm me-1"></span> Yükleniyor (Buffering)...
-                </span>
-                <video id="roomVideoPlayer" controls playsinline></video>
-                <div id="ytPlayerContainer" class="w-100 h-100 d-none">
-                  <div id="ytPlayerHost"></div>
-                </div>
-              </div>
+          <div id="mobileStickyVideoCol" class="mobile-sticky-video">
+            <div class="card mb-3">
+              <div class="card-body p-2 p-md-3">
+                <div id="playerStageWrap" class="video-stage-wrap ratio ratio-16x9">
+                  <span id="bufferingAlertBadge" class="badge text-bg-warning text-dark buffering-badge d-none">
+                    <span class="spinner-border spinner-border-sm me-1"></span> Yükleniyor (Buffering)...
+                  </span>
 
-              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
-                <div>
-                  <div class="small text-body-secondary">Şu an oynatılan:</div>
-                  <div id="nowPlayingTitle" class="fw-semibold">Henüz video seçilmedi</div>
-                </div>
-
-                <!-- Sadece Oda Sahibine Açık Önceki / Sonraki Kontrolleri -->
-                <div id="ownerQueueControls" class="btn-group btn-group-sm d-none">
-                  <button id="btnPrevQueueItem" type="button" class="btn btn-outline-secondary" disabled>
-                    <i class="bi bi-skip-start-fill"></i> Önceki
-                  </button>
-                  <button id="btnNextQueueItem" type="button" class="btn btn-outline-secondary" disabled>
-                    Sonraki <i class="bi bi-skip-end-fill"></i>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Sadece Oda Sahibine Açık Video Değiştirme Alanı -->
-              <div id="ownerChangeSourceWrap" class="d-none">
-                <hr class="my-3" />
-                <form id="formRoomChangeSource" class="row g-2">
-                  <div class="col-12 col-md-8">
-                    <input id="roomQuickVideoUrl" type="url" class="form-control form-control-sm" placeholder="Oda içinde yeni video veya YouTube linki yapıştır" />
+                  <video id="roomVideoPlayer" controls playsinline></video>
+                  <div id="ytPlayerContainer" class="w-100 h-100 d-none">
+                    <div id="ytPlayerHost"></div>
                   </div>
-                  <div class="col-12 col-md-4 d-grid">
-                    <button type="submit" class="btn btn-outline-primary btn-sm">
-                      <i class="bi bi-play-circle me-1"></i> Videoyu Değiştir
+
+                  <!-- Tam Ekranda Aşağıdan Yukarı Süzülen Mesaj & Katılım Bildirimleri -->
+                  <div id="fsFloatingToastStack" class="fs-floating-stack"></div>
+
+                  <!-- Tam Ekran & Köşe Şeffaf Sohbet Kontrolü -->
+                  <div class="stage-overlay-actions">
+                    <button id="btnToggleTransparentChat" type="button" class="btn btn-sm glass-btn" title="Şeffaf Sohbet Penceresi">
+                      <i class="bi bi-chat-dots-fill me-1"></i>
+                      <span>Sohbet</span>
+                    </button>
+                    <button id="btnToggleFullscreenStage" type="button" class="btn btn-sm glass-btn" title="Tam Ekran">
+                      <i id="fullscreenStageIcon" class="bi bi-arrows-fullscreen"></i>
                     </button>
                   </div>
-                </form>
+
+                  <!-- Açılır / Kapanır Saydam (Şeffaf) Sohbet Penceresi -->
+                  <aside id="fsTransparentChatPanel" class="glass-chat-panel d-none">
+                    <div class="d-flex justify-content-between align-items-center pb-2 mb-2 border-bottom border-light-subtle">
+                      <span class="small fw-semibold">Şeffaf Sohbet (60sn)</span>
+                      <button id="btnCloseTransparentChat" type="button" class="btn btn-sm btn-close btn-close-white" aria-label="Kapat"></button>
+                    </div>
+                    <div id="fsTransparentChatList" class="glass-chat-list mb-2"></div>
+                    <form id="formTransparentChat">
+                      <div class="input-group input-group-sm">
+                        <input id="fsTransparentChatInput" type="text" class="form-control glass-input" placeholder="Tam ekranda mesaj yaz..." autocomplete="off" />
+                        <button type="submit" class="btn btn-primary">
+                          <i class="bi bi-send-fill"></i>
+                        </button>
+                      </div>
+                    </form>
+                  </aside>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+                  <div>
+                    <div class="small text-body-secondary">Şu an oynatılan:</div>
+                    <div id="nowPlayingTitle" class="fw-semibold">Henüz video seçilmedi</div>
+                  </div>
+
+                  <!-- Sadece Oda Sahibine Açık Önceki / Sonraki Kontrolleri -->
+                  <div id="ownerQueueControls" class="btn-group btn-group-sm d-none">
+                    <button id="btnPrevQueueItem" type="button" class="btn btn-outline-secondary" disabled>
+                      <i class="bi bi-skip-start-fill"></i> Önceki
+                    </button>
+                    <button id="btnNextQueueItem" type="button" class="btn btn-outline-secondary" disabled>
+                      Sonraki <i class="bi bi-skip-end-fill"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Sadece Oda Sahibine Açık Video Değiştirme Alanı -->
+                <div id="ownerChangeSourceWrap" class="d-none">
+                  <hr class="my-3" />
+                  <form id="formRoomChangeSource" class="row g-2">
+                    <div class="col-12 col-md-8">
+                      <input id="roomQuickVideoUrl" type="url" class="form-control form-control-sm" placeholder="Oda içinde yeni video veya YouTube linki yapıştır" />
+                    </div>
+                    <div class="col-12 col-md-4 d-grid">
+                      <button type="submit" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-play-circle me-1"></i> Videoyu Değiştir
+                      </button>
+                    </div>
+                  </form>
+                </div>
               </div>
             </div>
           </div>
@@ -537,7 +571,64 @@
       lobbyAlert.classList.remove('d-none');
     }
 
+    // Tam ekran sahne ve şeffaf sohbet penceresi kontrolü
+    const playerStageWrap = document.getElementById('playerStageWrap');
+    const btnToggleFullscreenStage = document.getElementById('btnToggleFullscreenStage');
+    const fullscreenStageIcon = document.getElementById('fullscreenStageIcon');
+    const btnToggleTransparentChat = document.getElementById('btnToggleTransparentChat');
+    const btnCloseTransparentChat = document.getElementById('btnCloseTransparentChat');
+    const fsTransparentChatPanel = document.getElementById('fsTransparentChatPanel');
+
+    function setTransparentChatOpen(open) {
+      fsTransparentChatPanel.classList.toggle('d-none', !open);
+      btnToggleTransparentChat.classList.toggle('active', open);
+      if (open) {
+        modController?.renderTransparentMessages();
+        document.getElementById('fsTransparentChatInput')?.focus();
+      }
+    }
+
+    btnToggleTransparentChat?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isHidden = fsTransparentChatPanel.classList.contains('d-none');
+      setTransparentChatOpen(isHidden);
+    });
+
+    btnCloseTransparentChat?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setTransparentChatOpen(false);
+    });
+
+    btnToggleFullscreenStage?.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      try {
+        if (!document.fullscreenElement) {
+          if (playerStageWrap.requestFullscreen) {
+            await playerStageWrap.requestFullscreen();
+          } else if (playerStageWrap.webkitRequestFullscreen) {
+            playerStageWrap.webkitRequestFullscreen();
+          }
+        } else if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        }
+      } catch {
+        // Bazı mobil tarayıcılarda tam ekran reddedilirse şeffaf sohbet panelini yine açabiliriz
+        setTransparentChatOpen(true);
+      }
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      const isFs = document.fullscreenElement === playerStageWrap;
+      fullscreenStageIcon.className = isFs ? 'bi bi-fullscreen-exit' : 'bi bi-arrows-fullscreen';
+    });
+
     function teardownRoomControllers() {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+      setTransparentChatOpen(false);
+      document.getElementById('fsFloatingToastStack').innerHTML = '';
+
       if (syncController) {
         syncController.destroy();
         syncController = null;
@@ -597,7 +688,6 @@
       currentRoomId = roomData.roomId;
       isCurrentRoomOwner = String(roomData.ownerId || '').trim() === String(session.userId || '').trim();
 
-      // Oda sahibi yetkileri (video değiştirme ve liste kontrolleri sadece oda sahibine açılır)
       document.getElementById('ownerChangeSourceWrap').classList.toggle('d-none', !isCurrentRoomOwner);
       document.getElementById('ownerQueueControls').classList.toggle('d-none', !isCurrentRoomOwner);
       document.getElementById('queuePermissionHint').textContent = isCurrentRoomOwner
@@ -621,6 +711,7 @@
       syncController = new RoomSyncController({
         roomId: roomData.roomId,
         user: session,
+        ownerId: roomData.ownerId,
         videoEl,
         ytContainerEl,
         onStateChange: ({ videoTitle }) => {
@@ -653,7 +744,11 @@
         participantsContainerEl: document.getElementById('roomParticipantsList'),
         chatListEl: document.getElementById('chatMessagesBox'),
         chatFormEl: document.getElementById('formRoomChat'),
-        chatInputEl: document.getElementById('chatMessageInput')
+        chatInputEl: document.getElementById('chatMessageInput'),
+        transparentChatListEl: document.getElementById('fsTransparentChatList'),
+        transparentChatFormEl: document.getElementById('formTransparentChat'),
+        transparentChatInputEl: document.getElementById('fsTransparentChatInput'),
+        floatingToastStackEl: document.getElementById('fsFloatingToastStack')
       });
 
       if (resumeSecond > 0 && roomData.playback?.videoUrl && isCurrentRoomOwner) {
@@ -682,9 +777,9 @@
       await renderLibraryAndHistory();
     });
 
-    document.getElementById('btnManualSync').addEventListener('click', () => {
-      syncController?.forceSyncNow();
-      showCenterToast('Senkron güncellendi.', 'info', 1400);
+    document.getElementById('btnManualSync').addEventListener('click', async () => {
+      await syncController?.forceSyncNow();
+      showCenterToast('Senkron odadaki tüm cihazlar için güncellendi.', 'info', 1500);
     });
 
     document.getElementById('btnPrevQueueItem').addEventListener('click', () => {
@@ -877,7 +972,6 @@
           owner: session
         });
         document.getElementById('formCreateRoom').reset();
-        // Odayı kuran kişiye şifre sorulmadan kendi belirlediği şifreyle doğrudan odaya geçirilir
         const roomData = await verifyAndPrepareRoomJoin(roomId, rawPassword);
         await enterRoomView(roomData);
       } catch (err) {
