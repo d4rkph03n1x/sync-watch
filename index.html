@@ -359,30 +359,23 @@
                     <div id="ytPlayerHost"></div>
                   </div>
 
-                  <!-- Tam Ekranda Aşağıdan Yukarı Süzülen Mesaj & Katılım Bildirimleri -->
+                  <!-- Sağ Alt Köşeden Yukarı Süzülen Tam Metin Mesaj & Katılım Bildirimleri -->
                   <div id="fsFloatingToastStack" class="fs-floating-stack"></div>
 
-                  <!-- Tam Ekran & Köşe Şeffaf Sohbet Kontrolü -->
-                  <div class="stage-overlay-actions">
-                    <button id="btnToggleTransparentChat" type="button" class="btn btn-sm glass-btn" title="Şeffaf Sohbet Penceresi">
-                      <i class="bi bi-chat-dots-fill me-1"></i>
-                      <span>Sohbet</span>
-                    </button>
-                    <button id="btnToggleFullscreenStage" type="button" class="btn btn-sm glass-btn" title="Tam Ekran">
-                      <i id="fullscreenStageIcon" class="bi bi-arrows-fullscreen"></i>
-                    </button>
-                  </div>
+                  <!-- Yan Tarafta Sadece Mesaj İkonu (Normalde Hafif Saydam, Üzerine Gelince Belirgin) -->
+                  <button id="btnToggleTransparentChat" type="button" class="btn btn-sm chat-icon-fab" title="Şeffaf Sohbet" aria-label="Şeffaf Sohbet">
+                    <i class="bi bi-chat-dots-fill"></i>
+                  </button>
 
-                  <!-- Açılır / Kapanır Saydam (Şeffaf) Sohbet Penceresi -->
+                  <!-- Tamamen Şeffaf Açılır / Kapanır Sohbet Penceresi (Yalnızca Mesaj Kutuları Hafif Saydam) -->
                   <aside id="fsTransparentChatPanel" class="glass-chat-panel d-none">
-                    <div class="d-flex justify-content-between align-items-center pb-2 mb-2 border-bottom border-light-subtle">
-                      <span class="small fw-semibold">Şeffaf Sohbet (60sn)</span>
+                    <div class="d-flex justify-content-end align-items-center mb-2">
                       <button id="btnCloseTransparentChat" type="button" class="btn btn-sm btn-close btn-close-white" aria-label="Kapat"></button>
                     </div>
                     <div id="fsTransparentChatList" class="glass-chat-list mb-2"></div>
                     <form id="formTransparentChat">
                       <div class="input-group input-group-sm">
-                        <input id="fsTransparentChatInput" type="text" class="form-control glass-input" placeholder="Tam ekranda mesaj yaz..." autocomplete="off" />
+                        <input id="fsTransparentChatInput" type="text" class="form-control glass-input" placeholder="Mesaj yaz..." autocomplete="off" />
                         <button type="submit" class="btn btn-primary">
                           <i class="bi bi-send-fill"></i>
                         </button>
@@ -571,10 +564,6 @@
       lobbyAlert.classList.remove('d-none');
     }
 
-    // Tam ekran sahne ve şeffaf sohbet penceresi kontrolü
-    const playerStageWrap = document.getElementById('playerStageWrap');
-    const btnToggleFullscreenStage = document.getElementById('btnToggleFullscreenStage');
-    const fullscreenStageIcon = document.getElementById('fullscreenStageIcon');
     const btnToggleTransparentChat = document.getElementById('btnToggleTransparentChat');
     const btnCloseTransparentChat = document.getElementById('btnCloseTransparentChat');
     const fsTransparentChatPanel = document.getElementById('fsTransparentChatPanel');
@@ -599,33 +588,7 @@
       setTransparentChatOpen(false);
     });
 
-    btnToggleFullscreenStage?.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      try {
-        if (!document.fullscreenElement) {
-          if (playerStageWrap.requestFullscreen) {
-            await playerStageWrap.requestFullscreen();
-          } else if (playerStageWrap.webkitRequestFullscreen) {
-            playerStageWrap.webkitRequestFullscreen();
-          }
-        } else if (document.exitFullscreen) {
-          await document.exitFullscreen();
-        }
-      } catch {
-        // Bazı mobil tarayıcılarda tam ekran reddedilirse şeffaf sohbet panelini yine açabiliriz
-        setTransparentChatOpen(true);
-      }
-    });
-
-    document.addEventListener('fullscreenchange', () => {
-      const isFs = document.fullscreenElement === playerStageWrap;
-      fullscreenStageIcon.className = isFs ? 'bi bi-fullscreen-exit' : 'bi bi-arrows-fullscreen';
-    });
-
     function teardownRoomControllers() {
-      if (document.fullscreenElement && document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {});
-      }
       setTransparentChatOpen(false);
       document.getElementById('fsFloatingToastStack').innerHTML = '';
 

@@ -80,7 +80,7 @@ export class RoomModerationController {
 
     setTimeout(() => {
       bubble.remove();
-    }, 2650);
+    }, 3450);
   }
 
   async sendChatText(rawText, inputElToClear = null) {
@@ -379,7 +379,7 @@ export class RoomModerationController {
         (m) => `
         <div class="glass-chat-item">
           <div class="fw-semibold text-info">${m.senderName}</div>
-          <div class="text-break">${m.text}</div>
+          <div>${m.text}</div>
         </div>`
       )
       .join('');
