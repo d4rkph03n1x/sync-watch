@@ -362,7 +362,7 @@
                   <!-- Sağ Alt Köşeden Yukarı Süzülen Tam Metin Mesaj & Katılım Bildirimleri -->
                   <div id="fsFloatingToastStack" class="fs-floating-stack"></div>
 
-                  <!-- Yan Tarafta Sadece Mesaj İkonu (Büyütme Tuşunu Kapatmayan Konumda) -->
+                  <!-- Yan Tarafta Sadece Mesaj İkonu (Normalde Hafif Saydam, Üzerine Gelince Belirgin) -->
                   <button id="btnToggleTransparentChat" type="button" class="btn btn-sm chat-icon-fab" title="Şeffaf Sohbet" aria-label="Şeffaf Sohbet">
                     <i class="bi bi-chat-dots-fill"></i>
                   </button>
@@ -483,7 +483,8 @@
   <script type="module" src="js/room-sync.js"></script>
   <script type="module" src="js/room-moderation.js"></script>
   <script type="module">
-    import { checkFirebaseConnection } from './js/firebase-config.js';
+    import { checkFirebaseConnection, db } from './js/firebase-config.js';
+    import { ref, remove } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
     import { navigateTo } from './js/router-view.js';
     import {
       SECURITY_QUESTIONS,
@@ -515,8 +516,7 @@
       subscribeActiveRooms,
       verifyAndPrepareRoomJoin,
       getInviteLinkForRoom,
-      getRoomIdFromCurrentUrl,
-      setRoomUrlParam
+      getRoomIdFromCurrentUrl
     } from './js/lobby-manager.js';
     import { RoomSyncController } from './js/room-sync.js';
     import { RoomModerationController, showCenterToast } from './js/room-moderation.js';
@@ -525,10 +525,17 @@
 
     function saveActiveRoomId(roomId) {
       try {
-        if (roomId) {
-          localStorage.setItem(ACTIVE_ROOM_STORAGE_KEY, String(roomId));
+        const clean = String(roomId || '').trim();
+        if (clean) {
+          localStorage.setItem(ACTIVE_ROOM_STORAGE_KEY, clean);
+          const url = new URL(window.location.href);
+          url.searchParams.set('room', clean);
+          window.history.replaceState({}, '', url.toString());
         } else {
           localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
+          const url = new URL(window.location.href);
+          url.searchParams.delete('room');
+          window.history.replaceState({}, '', url.toString());
         }
       } catch {}
     }
@@ -539,6 +546,11 @@
       } catch {
         return '';
       }
+    }
+
+    function isUnknownOwnerName(ownerName) {
+      const norm = String(ownerName ?? '').trim().toLowerCase();
+      return !norm || norm === 'bilinmiyor' || norm === 'unknown';
     }
 
     let currentRoomId = '';
@@ -671,7 +683,6 @@
       teardownRoomControllers();
       currentRoomId = roomData.roomId;
       saveActiveRoomId(roomData.roomId);
-      setRoomUrlParam(roomData.roomId);
       isCurrentRoomOwner = String(roomData.ownerId || '').trim() === String(session.userId || '').trim();
 
       document.getElementById('ownerChangeSourceWrap').classList.toggle('d-none', !isCurrentRoomOwner);
@@ -711,7 +722,6 @@
         },
         onKicked: (reason) => {
           saveActiveRoomId('');
-          setRoomUrlParam('');
           teardownRoomControllers();
           showCenterToast(reason, 'danger', 2600);
           navigateTo('lobby');
@@ -719,7 +729,6 @@
         },
         onRoomClosed: (msg) => {
           saveActiveRoomId('');
-          setRoomUrlParam('');
           teardownRoomControllers();
           showCenterToast(msg, 'info', 2200);
           navigateTo('lobby');
@@ -760,7 +769,6 @@
 
     document.getElementById('btnLeaveRoom').addEventListener('click', async () => {
       saveActiveRoomId('');
-      setRoomUrlParam('');
       if (syncController) {
         await syncController.leaveRoomVoluntarily();
       }
@@ -837,12 +845,23 @@
       const session = getCurrentSession();
       if (!container) return;
 
-      if (!rooms.length) {
+      const validRooms = [];
+      for (const r of rooms) {
+        if (isUnknownOwnerName(r.ownerName)) {
+          if (r.roomId) {
+            remove(ref(db, `rooms/${r.roomId}`)).catch(() => {});
+          }
+          continue;
+        }
+        validRooms.push(r);
+      }
+
+      if (!validRooms.length) {
         container.innerHTML = `<div class="text-body-secondary small">Şu an aktif oda yok. Sağdan yeni oda oluşturabilirsin.</div>`;
         return;
       }
 
-      container.innerHTML = rooms
+      container.innerHTML = validRooms
         .map((r) => {
           const isOwner = Boolean(
             session && String(r.ownerId).trim() === String(session.userId).trim()
@@ -896,7 +915,6 @@
           await deleteRoom(targetRoomId, session.userId);
           if (getSavedActiveRoomId() === targetRoomId) {
             saveActiveRoomId('');
-            setRoomUrlParam('');
           }
           showLobbyAlert(`${targetRoomId} odası silindi.`, 'success');
         } catch (err) {
@@ -1378,7 +1396,6 @@
 
     document.getElementById('btnLogoutUser').addEventListener('click', () => {
       saveActiveRoomId('');
-      setRoomUrlParam('');
       teardownRoomControllers();
       logoutUser();
       navigateTo('auth');
@@ -1386,7 +1403,6 @@
 
     document.getElementById('btnBrandHome')?.addEventListener('click', async () => {
       saveActiveRoomId('');
-      setRoomUrlParam('');
       if (syncController) {
         await syncController.leaveRoomVoluntarily();
       }
@@ -1403,7 +1419,12 @@
       await renderLibraryAndHistory();
       const targetRoomId = getRoomIdFromCurrentUrl() || getSavedActiveRoomId();
       if (targetRoomId) {
-        const snap = await verifyAndPrepareRoomJoin(targetRoomId, '').catch(() => null);
+        let snap = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          snap = await verifyAndPrepareRoomJoin(targetRoomId, '').catch(() => null);
+          if (snap) break;
+          await new Promise((r) => setTimeout(r, 250));
+        }
         if (snap) {
           await enterRoomView(snap);
         } else if (!getRoomIdFromCurrentUrl()) {
