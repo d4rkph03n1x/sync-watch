@@ -546,26 +546,6 @@
     let foldersCache = [];
     let syncController = null;
     let modController = null;
-    let promotingFullscreen = false;
-
-    function handleFullscreenChange() {
-      if (promotingFullscreen) return;
-      const stageEl = document.getElementById('playerStageWrap');
-      const videoEl = document.getElementById('roomVideoPlayer');
-      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-
-      if (fsEl === videoEl && stageEl && stageEl.requestFullscreen) {
-        promotingFullscreen = true;
-        stageEl.requestFullscreen().catch(() => {}).finally(() => {
-          setTimeout(() => {
-            promotingFullscreen = false;
-          }, 250);
-        });
-      }
-    }
-
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
 
     const statusBox = document.getElementById('dbStatusBox');
     const info = checkFirebaseConnection();

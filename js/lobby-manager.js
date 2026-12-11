@@ -50,7 +50,12 @@ function isUnknownOwner(room) {
   const ownerId = String(room.ownerId || '').trim();
   const ownerName = String(room.ownerName || '').trim().toLowerCase();
   if (!ownerId) return true;
-  if (!ownerName || ownerName === 'sahibi bilinmiyor' || ownerName === 'bilinmiyor' || ownerName === 'unknown') {
+  if (
+    !ownerName ||
+    ownerName === 'sahibi bilinmiyor' ||
+    ownerName === 'bilinmiyor' ||
+    ownerName === 'unknown'
+  ) {
     return true;
   }
   return false;
@@ -192,7 +197,6 @@ export function subscribeActiveRooms(callback) {
       Object.entries(raw).forEach(([roomId, room]) => {
         if (!room || typeof room !== 'object') return;
 
-        // Sahibi bilinmeyen / geçersiz odaları hem listeden çıkar hem veritabanından sil
         if (isUnknownOwner(room)) {
           remove(ref(db, `rooms/${roomId}`)).catch(() => {});
           return;
