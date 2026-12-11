@@ -362,15 +362,41 @@
                   <!-- Sağ Alt Köşeden Yukarı Süzülen Tam Metin Mesaj, Katılım, Ayrılma, Susturma ve Atılma Bildirimleri -->
                   <div id="fsFloatingToastStack" class="fs-floating-stack"></div>
 
-                  <!-- Kendi Tam Ekran Butonu (Sohbet Butonunun Hemen Üstünde) -->
-                  <button id="btnStageFullscreen" type="button" class="btn btn-sm stage-fs-fab" title="Tam Ekran" aria-label="Tam Ekran">
+                  <!-- Tam Ekranda Görünür Sağ Kenar Şeffaf Aksiyon Butonları -->
+                  <button id="btnFsParticipants" type="button" class="btn btn-sm stage-action-fab fs-only-fab fs-participants-fab" title="Katılımcılar" aria-label="Katılımcılar">
+                    <i class="bi bi-list"></i>
+                  </button>
+
+                  <button id="btnFsSync" type="button" class="btn btn-sm stage-action-fab fs-only-fab fs-sync-fab" title="Senkronu Eşitle" aria-label="Senkronu Eşitle">
+                    <i class="bi bi-arrow-repeat"></i>
+                  </button>
+
+                  <button id="btnFsInvite" type="button" class="btn btn-sm stage-action-fab fs-only-fab fs-invite-fab" title="Davet Linkini Kopyala" aria-label="Davet Linkini Kopyala">
+                    <i class="bi bi-link-45deg"></i>
+                  </button>
+
+                  <button id="btnFsLeave" type="button" class="btn btn-sm stage-action-fab fs-only-fab fs-leave-fab danger-fab" title="Odadan Ayrıl" aria-label="Odadan Ayrıl">
+                    <i class="bi bi-door-closed"></i>
+                  </button>
+
+                  <!-- Tam Ekran Butonu: Normalde de Tam Ekranda da Her Zaman Görünür -->
+                  <button id="btnStageFullscreen" type="button" class="btn btn-sm stage-action-fab stage-fs-fab" title="Tam Ekran" aria-label="Tam Ekran">
                     <i id="stageFsIcon" class="bi bi-arrows-fullscreen"></i>
                   </button>
 
-                  <!-- Yan Tarafta Sadece Mesaj İkonu (Tam Ekran Butonunun Hemen Altında) -->
-                  <button id="btnToggleTransparentChat" type="button" class="btn btn-sm chat-icon-fab" title="Şeffaf Sohbet" aria-label="Şeffaf Sohbet">
+                  <!-- Sohbet Butonu: Tam Ekranda Görünür -->
+                  <button id="btnToggleTransparentChat" type="button" class="btn btn-sm stage-action-fab fs-only-fab fs-chat-fab" title="Şeffaf Sohbet" aria-label="Şeffaf Sohbet">
                     <i class="bi bi-chat-dots-fill"></i>
                   </button>
+
+                  <!-- Tam Ekran İçinde Katılımcılar Paneli (Sustur / At Aksiyonları İle) -->
+                  <aside id="fsParticipantsPanel" class="fs-participants-panel d-none">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <span class="fw-semibold small"><i class="bi bi-people-fill me-1"></i> Katılımcılar</span>
+                      <button id="btnCloseFsParticipants" type="button" class="btn btn-sm btn-close btn-close-white" aria-label="Kapat"></button>
+                    </div>
+                    <div id="fsParticipantsMirrorList" class="d-flex flex-column gap-1 small"></div>
+                  </aside>
 
                   <!-- Tamamen Şeffaf Açılır / Kapanır Sohbet Penceresi (Yalnızca Mesaj Kutuları Hafif Saydam) -->
                   <aside id="fsTransparentChatPanel" class="glass-chat-panel d-none">
@@ -489,7 +515,7 @@
   <script type="module" src="js/room-moderation.js"></script>
   <script type="module">
     import { checkFirebaseConnection, db } from './js/firebase-config.js';
-    import { ref, remove } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+    import { ref, remove, push, onChildAdded, off } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
     import { navigateTo } from './js/router-view.js';
     import {
       SECURITY_QUESTIONS,
@@ -563,8 +589,9 @@
     let foldersCache = [];
     let syncController = null;
     let modController = null;
+    let roomEventsRef = null;
+    let roomEventsStartedAt = 0;
 
-    // Sağ alt köşeden yukarı süzülen bildirim yardımcı fonksiyonu
     function pushFloatingStageNotice(text, variant = 'leave-notice') {
       const stack = document.getElementById('fsFloatingToastStack');
       if (!stack || !text) return;
@@ -580,10 +607,49 @@
       }, 3600);
     }
 
-    // Kendi tam ekran butonu (#playerStageWrap) kontrolü
+    function broadcastRoomEvent(roomId, type, payload = {}) {
+      if (!roomId || !type) return;
+      push(ref(db, `rooms/${roomId}/events`), {
+        type,
+        ...payload,
+        createdAt: Date.now()
+      }).catch(() => {});
+    }
+
+    window.broadcastRoomEvent = broadcastRoomEvent;
+
+    function attachRoomEventsListener(roomId) {
+      detachRoomEventsListener();
+      if (!roomId) return;
+      roomEventsStartedAt = Date.now() - 1500;
+      roomEventsRef = ref(db, `rooms/${roomId}/events`);
+      onChildAdded(roomEventsRef, (snap) => {
+        const ev = snap.val();
+        if (!ev || !ev.type) return;
+        if (ev.createdAt && ev.createdAt < roomEventsStartedAt) return;
+        if (ev.type === 'leave' && ev.username) {
+          pushFloatingStageNotice(`${ev.username} odadan ayrıldı`, 'leave-notice');
+        } else if (ev.type === 'mute' && ev.username) {
+          const msg = ev.muted === false ? `${ev.username} susturması kaldırıldı` : `${ev.username} susturuldu`;
+          pushFloatingStageNotice(msg, 'mute-notice');
+        } else if (ev.type === 'kick' && ev.username) {
+          pushFloatingStageNotice(`${ev.username} odadan atıldı`, 'kick-notice');
+        }
+      });
+    }
+
+    function detachRoomEventsListener() {
+      if (roomEventsRef) {
+        off(roomEventsRef);
+        roomEventsRef = null;
+      }
+    }
+
     const btnStageFullscreen = document.getElementById('btnStageFullscreen');
     const stageFsIcon = document.getElementById('stageFsIcon');
     const playerStageWrap = document.getElementById('playerStageWrap');
+    const fsParticipantsPanel = document.getElementById('fsParticipantsPanel');
+    const btnFsParticipants = document.getElementById('btnFsParticipants');
 
     function isStageFullscreenActive() {
       const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
@@ -595,6 +661,10 @@
       btnStageFullscreen?.classList.toggle('active', active);
       if (stageFsIcon) {
         stageFsIcon.className = active ? 'bi bi-fullscreen-exit' : 'bi bi-arrows-fullscreen';
+      }
+      if (!active) {
+        fsParticipantsPanel?.classList.add('d-none');
+        btnFsParticipants?.classList.remove('active');
       }
     }
 
@@ -617,7 +687,68 @@
     document.addEventListener('fullscreenchange', syncFullscreenButtonUi);
     document.addEventListener('webkitfullscreenchange', syncFullscreenButtonUi);
 
-    // Ayrılma, susturulma ve odadan atılma bildirimlerini dinle
+    function refreshFsParticipantsMirror() {
+      const sourceList = document.getElementById('roomParticipantsList');
+      const mirrorList = document.getElementById('fsParticipantsMirrorList');
+      if (!sourceList || !mirrorList) return;
+      mirrorList.innerHTML = sourceList.innerHTML || `<div class="text-white-50">Katılımcı bulunamadı.</div>`;
+    }
+
+    document.getElementById('fsParticipantsMirrorList')?.addEventListener('click', (e) => {
+      const row = e.target.closest('.participant-row, button, [data-user-id]');
+      if (!row) return;
+      const uid = row.dataset.userId;
+      if (!uid) return;
+      const origRow = document.querySelector(`#roomParticipantsList [data-user-id="${uid}"]`);
+      if (origRow) {
+        origRow.click();
+        setTimeout(refreshFsParticipantsMirror, 120);
+      }
+    });
+
+    btnFsParticipants?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      refreshFsParticipantsMirror();
+      const willOpen = fsParticipantsPanel.classList.contains('d-none');
+      fsParticipantsPanel.classList.toggle('d-none', !willOpen);
+      btnFsParticipants.classList.toggle('active', willOpen);
+    });
+
+    document.getElementById('btnCloseFsParticipants')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      fsParticipantsPanel.classList.add('d-none');
+      btnFsParticipants?.classList.remove('active');
+    });
+
+    document.getElementById('btnFsSync')?.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      await syncController?.forceSyncNow();
+      pushFloatingStageNotice('Senkron eşitlendi', 'join-notice');
+    });
+
+    document.getElementById('btnFsInvite')?.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!currentRoomId) return;
+      const link = getInviteLinkForRoom(currentRoomId);
+      try {
+        await navigator.clipboard.writeText(link);
+        pushFloatingStageNotice('Davet linki kopyalandı', 'join-notice');
+      } catch {
+        pushFloatingStageNotice(link, 'join-notice');
+      }
+    });
+
+    document.getElementById('btnFsLeave')?.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (isStageFullscreenActive()) {
+        const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+        if (typeof exitFn === 'function') {
+          try { await exitFn.call(document); } catch {}
+        }
+      }
+      document.getElementById('btnLeaveRoom')?.click();
+    });
+
     window.addEventListener('syncwatch:room-event', (e) => {
       const detail = e.detail || {};
       if (detail.type === 'leave' && detail.username) {
@@ -628,6 +759,7 @@
       } else if (detail.type === 'kick' && detail.username) {
         pushFloatingStageNotice(`${detail.username} odadan atıldı`, 'kick-notice');
       }
+      setTimeout(refreshFsParticipantsMirror, 150);
     });
 
     const statusBox = document.getElementById('dbStatusBox');
@@ -694,8 +826,11 @@
 
     function teardownRoomControllers() {
       setTransparentChatOpen(false);
+      fsParticipantsPanel?.classList.add('d-none');
+      btnFsParticipants?.classList.remove('active');
       document.getElementById('fsFloatingToastStack').innerHTML = '';
       syncFullscreenButtonUi();
+      detachRoomEventsListener();
 
       if (syncController) {
         syncController.destroy();
@@ -771,6 +906,7 @@
         `Kurucu: ${roomData.ownerName}${queueInfo}`;
 
       navigateTo('room');
+      attachRoomEventsListener(roomData.roomId);
 
       const videoEl = document.getElementById('roomVideoPlayer');
       const ytContainerEl = document.getElementById('ytPlayerContainer');
@@ -793,6 +929,7 @@
           renderRoomQueue(q, idx);
         },
         onKicked: (reason) => {
+          broadcastRoomEvent(roomData.roomId, 'kick', { username: session.username });
           pushFloatingStageNotice(reason || 'Odadan atıldın', 'kick-notice');
           saveActiveRoomId('');
           teardownRoomControllers();
@@ -823,6 +960,12 @@
         floatingToastStackEl: document.getElementById('fsFloatingToastStack')
       });
 
+      const participantsObs = new MutationObserver(refreshFsParticipantsMirror);
+      participantsObs.observe(document.getElementById('roomParticipantsList'), {
+        childList: true,
+        subtree: true
+      });
+
       if (resumeSecond > 0 && roomData.playback?.videoUrl && isCurrentRoomOwner) {
         await syncController.setCustomSource({
           videoUrl: roomData.playback.videoUrl,
@@ -842,7 +985,9 @@
 
     document.getElementById('btnLeaveRoom').addEventListener('click', async () => {
       const session = getCurrentSession();
-      if (session?.username) {
+      const leavingRoomId = currentRoomId;
+      if (leavingRoomId && session?.username) {
+        broadcastRoomEvent(leavingRoomId, 'leave', { username: session.username });
         pushFloatingStageNotice(`${session.username} odadan ayrıldı`, 'leave-notice');
       }
       saveActiveRoomId('');
@@ -1479,14 +1624,18 @@
     });
 
     document.getElementById('btnBrandHome')?.addEventListener('click', async () => {
+      const session = getCurrentSession();
+      const leavingRoomId = currentRoomId;
+      if (leavingRoomId && session?.username) {
+        broadcastRoomEvent(leavingRoomId, 'leave', { username: session.username });
+      }
       saveActiveRoomId('');
       if (syncController) {
         await syncController.leaveRoomVoluntarily();
       }
       teardownRoomControllers();
-      const s = getCurrentSession();
-      navigateTo(s ? 'lobby' : 'auth');
-      if (s) await renderLibraryAndHistory();
+      navigateTo(session ? 'lobby' : 'auth');
+      if (session) await renderLibraryAndHistory();
     });
 
     const existingSession = getCurrentSession();

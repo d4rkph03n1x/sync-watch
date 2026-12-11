@@ -40,60 +40,73 @@
   pointer-events: none;
 }
 
-/* Sağ tarafta kendi tam ekran butonu (sohbet butonunun hemen üstünde) */
+/* Normal ekranda yalnızca Tam Ekran butonu görünür */
+.fs-only-fab {
+  display: none;
+}
+
+.video-stage-wrap:fullscreen .fs-only-fab,
+.video-stage-wrap:-webkit-full-screen .fs-only-fab {
+  display: inline-flex;
+}
+
+/* Sağ kenarda şeffaf duran, üzerine gelince belirginleşen aksiyon butonları */
+.stage-action-fab {
+  position: absolute;
+  right: 14px;
+  z-index: 2147483646;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.24);
+  color: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  opacity: 0.52;
+  transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.stage-action-fab:hover,
+.stage-action-fab:focus,
+.stage-action-fab.active {
+  opacity: 1;
+  background: rgba(13, 110, 253, 0.82);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.55);
+  transform: scale(1.04);
+}
+
+.stage-action-fab.danger-fab:hover,
+.stage-action-fab.danger-fab:focus {
+  background: rgba(220, 53, 69, 0.86);
+}
+
+/* Tam Ekran butonu normalde de tam ekranda da her zaman görünür */
 .stage-fs-fab {
-  position: absolute;
-  right: 14px;
+  display: inline-flex;
   bottom: 132px;
-  z-index: 2147483646;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(15, 23, 42, 0.28);
-  color: rgba(255, 255, 255, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  opacity: 0.62;
-  transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease;
 }
 
-.stage-fs-fab:hover,
-.stage-fs-fab:focus,
-.stage-fs-fab.active {
-  opacity: 1;
-  background: rgba(13, 110, 253, 0.82);
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.55);
-}
-
-/* Sağ tarafta mesaj ikonu: tam ekran butonunun hemen altında */
-.chat-icon-fab {
-  position: absolute;
-  right: 14px;
+/* Tam ekranda sağ alt filigranın yukarısında dikey sıralı şeffaf butonlar */
+.fs-chat-fab {
   bottom: 84px;
-  z-index: 2147483646;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(15, 23, 42, 0.28);
-  color: rgba(255, 255, 255, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  opacity: 0.62;
-  transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease;
 }
 
-.chat-icon-fab:hover,
-.chat-icon-fab:focus,
-.chat-icon-fab.active {
-  opacity: 1;
-  background: rgba(13, 110, 253, 0.82);
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.55);
+.fs-participants-fab {
+  top: 18px;
+}
+
+.fs-sync-fab {
+  top: 66px;
+}
+
+.fs-invite-fab {
+  top: 114px;
+}
+
+.fs-leave-fab {
+  top: 162px;
 }
 
 /* Tamamen şeffaf sohbet penceresi: arka plan perde/kutu yok */
@@ -101,7 +114,7 @@
   position: absolute;
   top: 14px;
   right: 62px;
-  bottom: 84px;
+  bottom: 110px;
   width: min(340px, 74vw);
   z-index: 2147483647;
   display: flex;
@@ -157,11 +170,28 @@
   box-shadow: none;
 }
 
-/* Sağ alt köşeden yukarı süzülen tam metin bildirimler */
+/* Tam ekran içinde açılan şeffaf katılımcılar penceresi */
+.fs-participants-panel {
+  position: absolute;
+  top: 18px;
+  right: 62px;
+  width: min(290px, 72vw);
+  max-height: 60vh;
+  overflow-y: auto;
+  z-index: 2147483647;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+/* Sağ alt köşeden yukarı süzülen tam metin bildirimler (filigranın üstünde) */
 .fs-floating-stack {
   position: absolute;
   right: 62px;
-  bottom: 52px;
+  bottom: 78px;
   z-index: 2147483645;
   display: flex;
   flex-direction: column;
@@ -187,19 +217,19 @@
 }
 
 .floating-chat-bubble.join-notice {
-  background: rgba(25, 135, 84, 0.52);
+  background: rgba(25, 135, 84, 0.55);
 }
 
 .floating-chat-bubble.leave-notice {
-  background: rgba(108, 117, 125, 0.56);
+  background: rgba(108, 117, 125, 0.58);
 }
 
 .floating-chat-bubble.mute-notice {
-  background: rgba(217, 119, 6, 0.56);
+  background: rgba(217, 119, 6, 0.6);
 }
 
 .floating-chat-bubble.kick-notice {
-  background: rgba(220, 53, 69, 0.58);
+  background: rgba(220, 53, 69, 0.62);
 }
 
 @keyframes floatUpFromBottomRight {
@@ -269,29 +299,51 @@
     height: 260px;
   }
 
-  .stage-fs-fab {
+  .stage-action-fab {
     right: 12px;
-    bottom: 120px;
     width: 36px;
     height: 36px;
   }
 
-  .chat-icon-fab {
-    right: 12px;
+  .stage-fs-fab {
+    bottom: 120px;
+  }
+
+  .fs-chat-fab {
     bottom: 76px;
-    width: 36px;
-    height: 36px;
+  }
+
+  .fs-participants-fab {
+    top: 14px;
+  }
+
+  .fs-sync-fab {
+    top: 56px;
+  }
+
+  .fs-invite-fab {
+    top: 98px;
+  }
+
+  .fs-leave-fab {
+    top: 140px;
   }
 
   .glass-chat-panel {
     right: 54px;
-    bottom: 76px;
+    bottom: 98px;
     width: min(250px, 70vw);
+  }
+
+  .fs-participants-panel {
+    right: 54px;
+    top: 14px;
+    width: min(240px, 70vw);
   }
 
   .fs-floating-stack {
     right: 54px;
-    bottom: 48px;
+    bottom: 74px;
     max-width: 76vw;
   }
 }
